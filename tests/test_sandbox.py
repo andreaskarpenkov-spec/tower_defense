@@ -102,7 +102,29 @@ class SandboxModeTest(unittest.TestCase):
             pygame.image.tobytes(surface, "RGB"),
         )
 
-    @patch("main.save_slot_machine_balance")
+    def test_background_music_switches_and_loops_by_screen(self):
+        music = Mock()
+        with patch.object(main.pygame.mixer, "music", music):
+            backstory_track = main.update_background_music(None, True, False)
+            self.assertEqual(backstory_track, main.BACKSTORY_MUSIC_PATH)
+            music.load.assert_called_once_with(main.BACKSTORY_MUSIC_PATH)
+            music.play.assert_called_once_with(-1)
+
+            self.assertEqual(
+                main.update_background_music(backstory_track, True, False),
+                backstory_track,
+            )
+            music.load.assert_called_once()
+
+            gameplay_track = main.update_background_music(backstory_track, False, True)
+            self.assertEqual(gameplay_track, main.GAMEPLAY_MUSIC_PATH)
+            music.load.assert_called_with(main.GAMEPLAY_MUSIC_PATH)
+            self.assertEqual(music.play.call_count, 2)
+
+            self.assertIsNone(main.update_background_music(gameplay_track, False, False))
+            music.stop.assert_called_once_with()
+
+    @patch("main.save_minigame_balance")
     def test_slot_machine_uses_regular_enemy_symbols_and_pays_matches(self, save_balance):
         self.assertEqual(
             main.SLOT_MACHINE_ENEMIES,
@@ -214,6 +236,195 @@ class SandboxModeTest(unittest.TestCase):
             main.SAVE_FILE = original_save_file
             if os.path.exists(save_path):
                 os.remove(save_path)
+
+    @patch("main.save_minigame_balance")
+    def test_whack_a_mole_costs_twenty_coins_and_rewards_each_hit(self, save_balance):
+        rng = Mock()
+        rng.randrange.return_value = 2
+        rng.choice.side_effect = ["monster", "ghost"]
+        (
+            win_coins,
+            playing,
+            time_left,
+            score,
+            target_index,
+            entity_kind,
+            entity_type,
+            message,
+        ) = main.start_whack_a_mole(
+            25, {"Classic", "Loop", "Cross"}, rng
+        )
+        self.assertEqual(win_coins, 5)
+        self.assertTrue(playing)
+        self.assertEqual(time_left, 30)
+        self.assertEqual(score, 0)
+        self.assertEqual(target_index, 2)
+        self.assertEqual((entity_kind, entity_type), ("monster", "ghost"))
+        self.assertIn("1 win coin", message)
+        save_balance.assert_called_once_with(5, {"Classic", "Loop", "Cross"})
+
+        rng.choice.side_effect = [4, "tower", "sniper"]
+        (
+            score,
+            win_coins,
+            target_index,
+            entity_kind,
+            entity_type,
+            hit,
+            coin_delta,
+            message,
+        ) = main.whack_a_mole_hit(
+            main.WHACK_A_MOLE_HOLE_RECTS[2].center,
+            target_index,
+            entity_kind,
+            entity_type,
+            score,
+            win_coins,
+            {"Classic", "Loop", "Cross"},
+            rng,
+        )
+        self.assertTrue(hit)
+        self.assertEqual(score, 1)
+        self.assertEqual(win_coins, 6)
+        self.assertEqual(target_index, 4)
+        self.assertEqual((entity_kind, entity_type), ("tower", "sniper"))
+        self.assertEqual(coin_delta, 1)
+        self.assertIn("1 point", message)
+        self.assertEqual(save_balance.call_count, 2)
+
+        missed_state = main.whack_a_mole_hit(
+            main.WHACK_A_MOLE_HOLE_RECTS[2].center,
+            target_index,
+            entity_kind,
+            entity_type,
+            score,
+            win_coins,
+            {"Classic", "Loop", "Cross"},
+            rng,
+        )
+        self.assertEqual(
+            missed_state,
+            (score, win_coins, target_index, entity_kind, entity_type, False, 0, ""),
+        )
+        self.assertEqual(save_balance.call_count, 2)
+        save_balance.assert_called_with(6, {"Classic", "Loop", "Cross"})
+
+        rng.choice.side_effect = [1, "monster", "ground"]
+        self.assertEqual(
+            main.update_whack_a_mole_round(
+                10, 0.7, target_index, entity_kind, entity_type, 0.1, rng
+            ),
+            (9.9, 0.0, 1, "monster", "ground", False),
+        )
+        self.assertEqual(
+            main.update_whack_a_mole_round(
+                0.1, 0.2, target_index, entity_kind, entity_type, 0.1
+            ),
+            (0.0, 0.0, None, None, None, True),
+        )
+
+    @patch("main.save_minigame_balance")
+    def test_hitting_a_tower_below_zero_loses_a_win_coin(self, save_balance):
+        rng = Mock()
+        rng.choice.side_effect = [2, "tower", "basic"]
+        score, win_coins, target_index, kind, tower_type, hit, coin_delta, message = (
+            main.whack_a_mole_hit(
+                main.WHACK_A_MOLE_HOLE_RECTS[1].center,
+                1,
+                "tower",
+                "rapid",
+                0,
+                10,
+                {"Classic"},
+                rng,
+            )
+        )
+        self.assertTrue(hit)
+        self.assertEqual((score, win_coins), (-1, 9))
+        self.assertEqual((target_index, kind, tower_type), (2, "tower", "basic"))
+        self.assertEqual(coin_delta, -1)
+        self.assertIn("lost 1 win coin", message)
+        save_balance.assert_called_once_with(9, {"Classic"})
+
+        save_balance.reset_mock()
+        rng.choice.side_effect = [3, "monster", "ghost"]
+        score, win_coins, _, _, _, _, coin_delta, _ = main.whack_a_mole_hit(
+            main.WHACK_A_MOLE_HOLE_RECTS[2].center,
+            2,
+            "tower",
+            "sniper",
+            1,
+            9,
+            {"Classic"},
+            rng,
+        )
+        self.assertEqual((score, win_coins, coin_delta), (0, 9, 0))
+        save_balance.assert_not_called()
+
+        rng.choice.side_effect = [4, "tower", "basic"]
+        score, win_coins, _, _, _, _, coin_delta, message = main.whack_a_mole_hit(
+            main.WHACK_A_MOLE_HOLE_RECTS[3].center,
+            3,
+            "tower",
+            "sniper",
+            0,
+            0,
+            {"Classic"},
+            rng,
+        )
+        self.assertEqual((score, win_coins, coin_delta), (-1, 0, 0))
+        self.assertIn("No win coins left", message)
+        save_balance.assert_not_called()
+
+    @patch("main.save_minigame_balance")
+    def test_monster_whack_requires_twenty_coins_and_draws_monsters_towers_and_hammer(
+        self, save_balance
+    ):
+        state = main.start_whack_a_mole(19, {"Classic", "Loop", "Cross"})
+        self.assertEqual(state[:5], (19, False, 0.0, 0, None))
+        self.assertIn("need 20", state[-1])
+        save_balance.assert_not_called()
+
+        surface = pygame.Surface((main.WIDTH, main.HEIGHT))
+        main.draw_minigames_menu(
+            surface,
+            win_coins=19,
+            selected_minigame="whack_a_mole",
+            mole_playing=True,
+            mole_time_left=12.4,
+            mole_score=3,
+            mole_target_index=0,
+            mole_entity_kind="monster",
+            mole_entity_type="ground",
+            cursor_position=(700, 550),
+        )
+        self.assertEqual(
+            surface.get_at(main.WHACK_A_MOLE_HOLE_RECTS[1].center)[:3],
+            (28, 22, 20),
+        )
+        self.assertNotEqual(
+            surface.get_at(main.WHACK_A_MOLE_HOLE_RECTS[0].center)[:3],
+            (28, 22, 20),
+        )
+        self.assertNotEqual(surface.get_at((714, 552))[:3], (18, 24, 36))
+
+        main.draw_minigames_menu(
+            surface,
+            selected_minigame="whack_a_mole",
+            mole_playing=True,
+            mole_target_index=1,
+            mole_entity_kind="tower",
+            mole_entity_type="rapid",
+            cursor_position=(700, 550),
+        )
+        self.assertEqual(
+            surface.get_at(main.WHACK_A_MOLE_HOLE_RECTS[0].center)[:3],
+            (28, 22, 20),
+        )
+        self.assertNotEqual(
+            surface.get_at(main.WHACK_A_MOLE_HOLE_RECTS[1].center)[:3],
+            (28, 22, 20),
+        )
 
     def test_phone_touch_events_convert_to_clicks_and_drag_motion(self):
         down = pygame.event.Event(

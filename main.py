@@ -916,6 +916,9 @@ BACKSTORY_RECT = pygame.Rect(40, 390, 180, 42)
 BACKSTORY_SCENE_DURATION = 4.5
 BACKSTORY_SCENE_COUNT = 4
 BACKSTORY_DURATION = BACKSTORY_SCENE_DURATION * BACKSTORY_SCENE_COUNT
+MUSIC_DIRECTORY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "music")
+BACKSTORY_MUSIC_PATH = os.path.join(MUSIC_DIRECTORY, "Monster roads backstory.wav")
+GAMEPLAY_MUSIC_PATH = os.path.join(MUSIC_DIRECTORY, "Monster roads playing theme.wav")
 BACKSTORY_STORY_LINES = (
     "Another great war has occured, and the only survivors are",
     "You and, sick-man stickman?!? Anyway, with the enemies",
@@ -928,6 +931,20 @@ MINIGAMES_BUTTON_RECT = pygame.Rect(240, 500, 180, 42)
 MINIGAMES_BACK_RECT = pygame.Rect(40, HEIGHT - 62, 150, 40)
 SLOT_MACHINE_SPIN_RECT = pygame.Rect(WIDTH // 2 - 110, 430, 220, 48)
 SLOT_MACHINE_ENEMIES = ("ground", "flyer", "shooter", "lightning", "shielder", "ghost", "medic")
+SLOT_MACHINE_TAB_RECT = pygame.Rect(190, 132, 210, 38)
+WHACK_A_MOLE_TAB_RECT = pygame.Rect(440, 132, 210, 38)
+WHACK_A_MOLE_PLAY_RECT = pygame.Rect(WIDTH // 2 - 110, 450, 220, 48)
+WHACK_A_MOLE_DURATION = 30.0
+WHACK_A_MOLE_ENTRY_COST = 20
+WHACK_A_MOLE_REWARD_PER_HIT = 1
+WHACK_A_MOLE_PENALTY_PER_NEGATIVE_POINT = 1
+WHACK_A_MOLE_MONSTERS = SLOT_MACHINE_ENEMIES
+WHACK_A_MOLE_TOWERS = tuple(TOWER_TYPES)
+WHACK_A_MOLE_HOLE_RECTS = tuple(
+    pygame.Rect(177 + column * 168, 250 + row * 92, 150, 76)
+    for row in range(2)
+    for column in range(3)
+)
 SEASONAL_MAPS_BACK_RECT = pygame.Rect(40, HEIGHT - 62, 150, 40)
 SEASONAL_MAPS_DATE_RECT = pygame.Rect(WIDTH - 220, 28, 180, 38)
 SEASONAL_MAPS_VIEWPORT_RECT = pygame.Rect(
@@ -5716,7 +5733,23 @@ def draw_minigames_button(surface):
     surface.blit(label, label.get_rect(center=MINIGAMES_BUTTON_RECT.center))
 
 
-def save_slot_machine_balance(win_coins, unlocked_maps):
+def update_background_music(current_track, backstory_active, gameplay_active):
+    target_track = (
+        BACKSTORY_MUSIC_PATH
+        if backstory_active
+        else GAMEPLAY_MUSIC_PATH if gameplay_active else None
+    )
+    if target_track == current_track:
+        return current_track
+    if target_track is None:
+        pygame.mixer.music.stop()
+        return None
+    pygame.mixer.music.load(target_track)
+    pygame.mixer.music.play(-1)
+    return target_track
+
+
+def save_minigame_balance(win_coins, unlocked_maps):
     save_unlocks(
         load_unlocks(),
         win_coins,
@@ -5731,7 +5764,7 @@ def start_slot_machine(win_coins, unlocked_maps, rng=None):
     rng = rng or random
     symbols = tuple(rng.choice(SLOT_MACHINE_ENEMIES) for _ in range(3))
     win_coins -= 10
-    save_slot_machine_balance(win_coins, unlocked_maps)
+    save_minigame_balance(win_coins, unlocked_maps)
     return win_coins, symbols, "Stop slot 1, then stop slots 2 and 3.", True
 
 
@@ -5761,8 +5794,117 @@ def stop_slot_machine(symbols, stopped_count, win_coins, unlocked_maps):
         message = "No match. Try again!"
     win_coins += payout
     if payout:
-        save_slot_machine_balance(win_coins, unlocked_maps)
+        save_minigame_balance(win_coins, unlocked_maps)
     return win_coins, stopped_count, message, True
+
+
+def start_whack_a_mole(win_coins, unlocked_maps, rng=None):
+    if win_coins < WHACK_A_MOLE_ENTRY_COST:
+        return (
+            win_coins,
+            False,
+            0.0,
+            0,
+            None,
+            None,
+            None,
+            f"You need {WHACK_A_MOLE_ENTRY_COST} win coins to play.",
+        )
+    rng = rng or random
+    win_coins -= WHACK_A_MOLE_ENTRY_COST
+    save_minigame_balance(win_coins, unlocked_maps)
+    mole_index = rng.randrange(len(WHACK_A_MOLE_HOLE_RECTS))
+    entity_kind, entity_type = choose_whack_a_mole_entity(rng)
+    return (
+        win_coins,
+        True,
+        WHACK_A_MOLE_DURATION,
+        0,
+        mole_index,
+        entity_kind,
+        entity_type,
+        "Hit monsters and avoid towers! Each monster earns 1 win coin.",
+    )
+
+
+def choose_whack_a_mole_entity(rng=None):
+    rng = rng or random
+    entity_kind = rng.choice(("monster", "tower"))
+    entity_types = WHACK_A_MOLE_MONSTERS if entity_kind == "monster" else WHACK_A_MOLE_TOWERS
+    return entity_kind, rng.choice(entity_types)
+
+
+def move_whack_a_mole(mole_index, rng=None):
+    rng = rng or random
+    available_holes = [
+        index for index in range(len(WHACK_A_MOLE_HOLE_RECTS))
+        if index != mole_index
+    ]
+    return rng.choice(available_holes)
+
+
+def whack_a_mole_hit(
+    position,
+    mole_index,
+    entity_kind,
+    entity_type,
+    score,
+    win_coins,
+    unlocked_maps,
+    rng=None,
+):
+    if (
+        mole_index is None
+        or not WHACK_A_MOLE_HOLE_RECTS[mole_index].collidepoint(position)
+    ):
+        return score, win_coins, mole_index, entity_kind, entity_type, False, 0, ""
+
+    if entity_kind == "monster":
+        score += 1
+        coin_delta = WHACK_A_MOLE_REWARD_PER_HIT
+        win_coins += coin_delta
+        save_minigame_balance(win_coins, unlocked_maps)
+        message = "+1 point and 1 win coin!"
+    else:
+        score -= 1
+        coin_delta = 0
+        if score < 0:
+            coin_delta = -min(
+                WHACK_A_MOLE_PENALTY_PER_NEGATIVE_POINT,
+                win_coins,
+            )
+            win_coins += coin_delta
+            if coin_delta:
+                save_minigame_balance(win_coins, unlocked_maps)
+                message = "-1 point and lost 1 win coin! Avoid towers!"
+            else:
+                message = "-1 point! No win coins left to lose."
+        else:
+            message = "-1 point! Avoid towers!"
+
+    next_index = move_whack_a_mole(mole_index, rng)
+    next_kind, next_type = choose_whack_a_mole_entity(rng)
+    return score, win_coins, next_index, next_kind, next_type, True, coin_delta, message
+
+
+def update_whack_a_mole_round(
+    time_left,
+    change_timer,
+    mole_index,
+    entity_kind,
+    entity_type,
+    dt,
+    rng=None,
+):
+    time_left = max(0.0, time_left - dt)
+    if time_left == 0:
+        return time_left, 0.0, None, None, None, True
+    change_timer += dt
+    if change_timer >= 0.75:
+        next_index = move_whack_a_mole(mole_index, rng)
+        next_kind, next_type = choose_whack_a_mole_entity(rng)
+        return time_left, 0.0, next_index, next_kind, next_type, False
+    return time_left, change_timer, mole_index, entity_kind, entity_type, False
 
 
 def draw_minigames_menu(
@@ -5773,57 +5915,138 @@ def draw_minigames_menu(
     spinning=False,
     stopped_count=0,
     spin_phase=0,
+    selected_minigame="slots",
+    mole_playing=False,
+    mole_time_left=0.0,
+    mole_score=0,
+    mole_target_index=None,
+    mole_entity_kind=None,
+    mole_entity_type=None,
+    cursor_position=None,
 ):
     surface.fill((18, 24, 36))
     title = BACKSTORY_TITLE_FONT.render("Minigames", True, (255, 225, 145))
     surface.blit(title, title.get_rect(center=(WIDTH // 2, 100)))
-    slot_title = FONT.render("Enemy Slot Machine - 10 win coins per play", True, (205, 215, 230))
-    surface.blit(slot_title, slot_title.get_rect(center=(WIDTH // 2, 160)))
+    for tab_rect, label, active in (
+        (SLOT_MACHINE_TAB_RECT, "Slot Machine", selected_minigame == "slots"),
+        (WHACK_A_MOLE_TAB_RECT, "Monster Whack", selected_minigame == "whack_a_mole"),
+    ):
+        fill = (105, 78, 125) if active else (48, 60, 78)
+        pygame.draw.rect(surface, fill, tab_rect, border_radius=6)
+        pygame.draw.rect(surface, (210, 175, 235), tab_rect, 2, border_radius=6)
+        tab_label = FONT.render(label, True, (255, 255, 255))
+        surface.blit(tab_label, tab_label.get_rect(center=tab_rect.center))
+
     balance = FONT.render(f"Win coins: {win_coins}", True, (255, 220, 120))
     surface.blit(balance, balance.get_rect(center=(WIDTH // 2, 205)))
+    if selected_minigame == "slots":
+        slot_title = FONT.render("Enemy Slot Machine - 10 win coins per play", True, (205, 215, 230))
+        surface.blit(slot_title, slot_title.get_rect(center=(WIDTH // 2, 175)))
 
-    slot_width, slot_height = 112, 90
-    slot_gap = 22
-    first_slot_x = (WIDTH - (3 * slot_width + 2 * slot_gap)) // 2
-    for index, enemy_type in enumerate(symbols):
-        rect = pygame.Rect(
-            first_slot_x + index * (slot_width + slot_gap),
-            245,
-            slot_width,
-            slot_height,
-        )
-        is_rolling = spinning and index >= stopped_count
-        border_color = (255, 230, 120) if is_rolling and spin_phase % 2 else (205, 190, 130)
-        pygame.draw.rect(surface, (45, 54, 72), rect, border_radius=8)
-        pygame.draw.rect(surface, border_color, rect, 3, border_radius=8)
-        if enemy_type in SLOT_MACHINE_ENEMIES:
-            draw_slot_machine_enemy(surface, enemy_type, rect)
-        else:
-            question = BACKSTORY_TITLE_FONT.render("?", True, (200, 210, 225))
-            surface.blit(question, question.get_rect(center=rect.center))
-        if spinning:
-            reel_label = "STOPPED" if index < stopped_count else "SPINNING"
-        else:
-            reel_label = f"SLOT {index + 1}"
-        label = FONT.render(reel_label, True, (200, 210, 225))
-        surface.blit(label, label.get_rect(center=(rect.centerx, 355)))
+        slot_width, slot_height = 112, 90
+        slot_gap = 22
+        first_slot_x = (WIDTH - (3 * slot_width + 2 * slot_gap)) // 2
+        for index, enemy_type in enumerate(symbols):
+            rect = pygame.Rect(
+                first_slot_x + index * (slot_width + slot_gap),
+                245,
+                slot_width,
+                slot_height,
+            )
+            is_rolling = spinning and index >= stopped_count
+            border_color = (255, 230, 120) if is_rolling and spin_phase % 2 else (205, 190, 130)
+            pygame.draw.rect(surface, (45, 54, 72), rect, border_radius=8)
+            pygame.draw.rect(surface, border_color, rect, 3, border_radius=8)
+            if enemy_type in SLOT_MACHINE_ENEMIES:
+                draw_slot_machine_enemy(surface, enemy_type, rect)
+            else:
+                question = BACKSTORY_TITLE_FONT.render("?", True, (200, 210, 225))
+                surface.blit(question, question.get_rect(center=rect.center))
+            if spinning:
+                reel_label = "STOPPED" if index < stopped_count else "SPINNING"
+            else:
+                reel_label = f"SLOT {index + 1}"
+            label = FONT.render(reel_label, True, (200, 210, 225))
+            surface.blit(label, label.get_rect(center=(rect.centerx, 355)))
 
-    if spinning:
-        spin_label_text = f"STOP SLOT {stopped_count + 1}"
+        spin_label_text = f"STOP SLOT {stopped_count + 1}" if spinning else "SPIN - 10 WIN COINS"
+        pygame.draw.rect(surface, (105, 78, 125), SLOT_MACHINE_SPIN_RECT, border_radius=7)
+        pygame.draw.rect(surface, (210, 175, 235), SLOT_MACHINE_SPIN_RECT, 2, border_radius=7)
+        spin_label = FONT.render(spin_label_text, True, (255, 255, 255))
+        surface.blit(spin_label, spin_label.get_rect(center=SLOT_MACHINE_SPIN_RECT.center))
     else:
-        spin_label_text = "SPIN - 10 WIN COINS"
-    pygame.draw.rect(surface, (105, 78, 125), SLOT_MACHINE_SPIN_RECT, border_radius=7)
-    pygame.draw.rect(surface, (210, 175, 235), SLOT_MACHINE_SPIN_RECT, 2, border_radius=7)
-    spin_label = FONT.render(spin_label_text, True, (255, 255, 255))
-    surface.blit(spin_label, spin_label.get_rect(center=SLOT_MACHINE_SPIN_RECT.center))
+        mole_title = FONT.render(
+            f"Monster Whack - {WHACK_A_MOLE_ENTRY_COST} win coins for {int(WHACK_A_MOLE_DURATION)} seconds",
+            True,
+            (205, 215, 230),
+        )
+        surface.blit(mole_title, mole_title.get_rect(center=(WIDTH // 2, 175)))
+        round_status = (
+            f"Time: {max(0, math.ceil(mole_time_left))}    Points: {mole_score}"
+            if mole_playing
+            else "Hit monsters and avoid towers!"
+        )
+        status_text = FONT.render(round_status, True, (220, 230, 240))
+        surface.blit(status_text, status_text.get_rect(center=(WIDTH // 2, 230)))
+
+        for index, rect in enumerate(WHACK_A_MOLE_HOLE_RECTS):
+            pygame.draw.rect(surface, (73, 52, 39), rect, border_radius=14)
+            pygame.draw.ellipse(surface, (28, 22, 20), rect.inflate(-20, -14))
+            if mole_playing and index == mole_target_index:
+                if mole_entity_kind == "monster":
+                    draw_slot_machine_enemy(surface, mole_entity_type, rect)
+                elif mole_entity_kind == "tower":
+                    Tower(rect.centerx, rect.centery, mole_entity_type).draw(
+                        surface,
+                        show_range=False,
+                    )
+
+        play_label = "Round in progress" if mole_playing else "PLAY - 20 WIN COINS"
+        pygame.draw.rect(surface, (105, 78, 125), WHACK_A_MOLE_PLAY_RECT, border_radius=7)
+        pygame.draw.rect(surface, (210, 175, 235), WHACK_A_MOLE_PLAY_RECT, 2, border_radius=7)
+        play_text = FONT.render(play_label, True, (255, 255, 255))
+        surface.blit(play_text, play_text.get_rect(center=WHACK_A_MOLE_PLAY_RECT.center))
+
     if message:
         result = FONT.render(message, True, (255, 225, 145))
-        surface.blit(result, result.get_rect(center=(WIDTH // 2, 510)))
+        surface.blit(result, result.get_rect(center=(WIDTH // 2, 530)))
 
     pygame.draw.rect(surface, (85, 105, 145), MINIGAMES_BACK_RECT, border_radius=7)
     pygame.draw.rect(surface, (180, 205, 245), MINIGAMES_BACK_RECT, 2, border_radius=7)
     back_label = FONT.render("Back", True, (255, 255, 255))
     surface.blit(back_label, back_label.get_rect(center=MINIGAMES_BACK_RECT.center))
+    if selected_minigame == "whack_a_mole" and mole_playing:
+        draw_whack_a_mole_hammer(
+            surface,
+            pygame.mouse.get_pos() if cursor_position is None else cursor_position,
+        )
+
+
+def draw_whack_a_mole_hammer(surface, cursor_position):
+    x, y = cursor_position
+    pygame.draw.line(
+        surface,
+        (93, 58, 35),
+        (x + 18, y + 20),
+        (x + 39, y + 42),
+        10,
+    )
+    pygame.draw.line(
+        surface,
+        (174, 116, 62),
+        (x + 18, y + 20),
+        (x + 39, y + 42),
+        5,
+    )
+    hammer_head = [
+        (x + 4, y + 3),
+        (x + 12, y - 5),
+        (x + 31, y + 2),
+        (x + 28, y + 15),
+        (x + 9, y + 13),
+    ]
+    pygame.draw.polygon(surface, (72, 83, 101), hammer_head)
+    pygame.draw.polygon(surface, (166, 183, 205), hammer_head, 2)
 
 
 def draw_slot_machine_enemy(surface, enemy_type, rect):
@@ -7267,12 +7490,22 @@ def main():
     seasonal_code_buffer = ""
     seasonal_date_panel_open = False
     seasonal_date_buttons = {}
+    selected_minigame = "slots"
     minigames_symbols = (None, None, None)
     minigames_message = ""
     minigames_spinning = False
     minigames_stopped_count = 0
     minigames_spin_timer = 0.0
     minigames_spin_phase = 0
+    mole_playing = False
+    mole_time_left = 0.0
+    mole_score = 0
+    mole_coins_earned = 0
+    mole_coins_lost = 0
+    mole_target_index = None
+    mole_entity_kind = None
+    mole_entity_type = None
+    mole_change_timer = 0.0
     preview_costume = menu_equipped_costume
     running = True
     menu_costume_buttons = {}
@@ -7287,6 +7520,7 @@ def main():
     developer_controls_last_state = None
     achievement_check_timer = 0.0
     achievement_animation_time = 0.0
+    current_music_track = None
 
     while running:
         dt = CLOCK.tick(FPS) / 1000.0
@@ -7295,6 +7529,11 @@ def main():
             if backstory_time >= BACKSTORY_DURATION:
                 show_backstory = False
                 backstory_time = 0.0
+        current_music_track = update_background_music(
+            current_music_track,
+            in_menu and show_backstory,
+            not in_menu and game is not None and not game.game_over,
+        )
         achievement_animation_time += dt
         achievement_check_timer = update_achievement_check_timer(achievement_check_timer, dt, game)
         update_achievement_popups(dt)
@@ -7423,7 +7662,7 @@ def main():
                         if event.key == pygame.K_ESCAPE:
                             show_minigames_menu = False
                         elif event.key == pygame.K_RETURN:
-                            if minigames_spinning:
+                            if selected_minigame == "slots" and minigames_spinning:
                                 (
                                     menu_win_coins,
                                     minigames_stopped_count,
@@ -7436,7 +7675,7 @@ def main():
                                     unlocked_maps,
                                 )
                                 minigames_spinning = not round_complete
-                            else:
+                            elif selected_minigame == "slots" and not mole_playing:
                                 (
                                     menu_win_coins,
                                     minigames_symbols,
@@ -7446,6 +7685,24 @@ def main():
                                 minigames_stopped_count = 0
                                 minigames_spin_timer = 0.0
                                 minigames_spin_phase = 0
+                            elif selected_minigame == "whack_a_mole" and not mole_playing:
+                                if minigames_spinning:
+                                    minigames_message = "Finish the slot-machine round first."
+                                else:
+                                    (
+                                        menu_win_coins,
+                                        mole_playing,
+                                        mole_time_left,
+                                        mole_score,
+                                        mole_target_index,
+                                        mole_entity_kind,
+                                        mole_entity_type,
+                                        minigames_message,
+                                    ) = start_whack_a_mole(menu_win_coins, unlocked_maps)
+                                    if mole_playing:
+                                        mole_coins_earned = 0
+                                        mole_coins_lost = 0
+                                    mole_change_timer = 0.0
                         continue
                     if show_costume_window and menu_hat_text_editing:
                         if event.key == pygame.K_ESCAPE:
@@ -7582,7 +7839,16 @@ def main():
                                     )
                                     break
                     elif show_minigames_menu:
-                        if SLOT_MACHINE_SPIN_RECT.collidepoint(event.pos):
+                        if SLOT_MACHINE_TAB_RECT.collidepoint(event.pos):
+                            selected_minigame = "slots"
+                        elif WHACK_A_MOLE_TAB_RECT.collidepoint(event.pos):
+                            selected_minigame = "whack_a_mole"
+                        elif MINIGAMES_BACK_RECT.collidepoint(event.pos):
+                            show_minigames_menu = False
+                        elif (
+                            selected_minigame == "slots"
+                            and SLOT_MACHINE_SPIN_RECT.collidepoint(event.pos)
+                        ):
                             if minigames_spinning:
                                 (
                                     menu_win_coins,
@@ -7596,7 +7862,7 @@ def main():
                                     unlocked_maps,
                                 )
                                 minigames_spinning = not round_complete
-                            else:
+                            elif not mole_playing:
                                 (
                                     menu_win_coins,
                                     minigames_symbols,
@@ -7606,8 +7872,55 @@ def main():
                                 minigames_stopped_count = 0
                                 minigames_spin_timer = 0.0
                                 minigames_spin_phase = 0
-                        elif MINIGAMES_BACK_RECT.collidepoint(event.pos):
-                            show_minigames_menu = False
+                        elif (
+                            selected_minigame == "whack_a_mole"
+                            and mole_playing
+                            and mole_target_index is not None
+                        ):
+                            (
+                                mole_score,
+                                menu_win_coins,
+                                mole_target_index,
+                                mole_entity_kind,
+                                mole_entity_type,
+                                hit_mole,
+                                coin_delta,
+                                minigames_message,
+                            ) = whack_a_mole_hit(
+                                event.pos,
+                                mole_target_index,
+                                mole_entity_kind,
+                                mole_entity_type,
+                                mole_score,
+                                menu_win_coins,
+                                unlocked_maps,
+                            )
+                            if hit_mole:
+                                mole_change_timer = 0.0
+                                mole_coins_earned += max(0, coin_delta)
+                                mole_coins_lost += max(0, -coin_delta)
+                        elif (
+                            selected_minigame == "whack_a_mole"
+                            and WHACK_A_MOLE_PLAY_RECT.collidepoint(event.pos)
+                            and not mole_playing
+                        ):
+                            if minigames_spinning:
+                                minigames_message = "Finish the slot-machine round first."
+                            else:
+                                (
+                                    menu_win_coins,
+                                    mole_playing,
+                                    mole_time_left,
+                                    mole_score,
+                                    mole_target_index,
+                                    mole_entity_kind,
+                                    mole_entity_type,
+                                    minigames_message,
+                                ) = start_whack_a_mole(menu_win_coins, unlocked_maps)
+                                if mole_playing:
+                                    mole_coins_earned = 0
+                                    mole_coins_lost = 0
+                                mole_change_timer = 0.0
                     elif show_costume_window:
                         if HOME_COSTUME_CLOSE_RECT.collidepoint(event.pos):
                             show_costume_window = False
@@ -7870,6 +8183,28 @@ def main():
                     minigames_stopped_count,
                 )
                 minigames_spin_phase += 1
+        if mole_playing:
+            (
+                mole_time_left,
+                mole_change_timer,
+                mole_target_index,
+                mole_entity_kind,
+                mole_entity_type,
+                round_complete,
+            ) = update_whack_a_mole_round(
+                mole_time_left,
+                mole_change_timer,
+                mole_target_index,
+                mole_entity_kind,
+                mole_entity_type,
+                dt,
+            )
+            if round_complete:
+                mole_playing = False
+                minigames_message = (
+                    f"Time! You scored {mole_score} points and earned "
+                    f"{mole_coins_earned} win coins, losing {mole_coins_lost}."
+                )
 
         if game is not developer_controls_game:
             close_developer_controls_window(
@@ -7951,6 +8286,14 @@ def main():
                     spinning=minigames_spinning,
                     stopped_count=minigames_stopped_count,
                     spin_phase=minigames_spin_phase,
+                    selected_minigame=selected_minigame,
+                    mole_playing=mole_playing,
+                    mole_time_left=mole_time_left,
+                    mole_score=mole_score,
+                    mole_target_index=mole_target_index,
+                    mole_entity_kind=mole_entity_kind,
+                    mole_entity_type=mole_entity_type,
+                    cursor_position=pygame.mouse.get_pos(),
                 )
             else:
                 menu_seasonal_map_buttons = {}
