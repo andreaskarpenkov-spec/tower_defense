@@ -241,7 +241,7 @@ class SandboxModeTest(unittest.TestCase):
     def test_whack_a_mole_costs_twenty_coins_and_rewards_each_hit(self, save_balance):
         rng = Mock()
         rng.randrange.return_value = 2
-        rng.choice.side_effect = ["monster", "ghost"]
+        rng.choice.side_effect = ["ghost"]
         (
             win_coins,
             playing,
@@ -250,6 +250,8 @@ class SandboxModeTest(unittest.TestCase):
             target_index,
             entity_kind,
             entity_type,
+            entities_appeared,
+            monsters_appeared,
             message,
         ) = main.start_whack_a_mole(
             25, {"Classic", "Loop", "Cross"}, rng
@@ -260,16 +262,19 @@ class SandboxModeTest(unittest.TestCase):
         self.assertEqual(score, 0)
         self.assertEqual(target_index, 2)
         self.assertEqual((entity_kind, entity_type), ("monster", "ghost"))
+        self.assertEqual((entities_appeared, monsters_appeared), (1, 1))
         self.assertIn("1 win coin", message)
         save_balance.assert_called_once_with(5, {"Classic", "Loop", "Cross"})
 
-        rng.choice.side_effect = [4, "tower", "sniper"]
+        rng.choice.side_effect = [4, "sniper"]
         (
             score,
             win_coins,
             target_index,
             entity_kind,
             entity_type,
+            entities_appeared,
+            monsters_appeared,
             hit,
             coin_delta,
             message,
@@ -278,6 +283,8 @@ class SandboxModeTest(unittest.TestCase):
             target_index,
             entity_kind,
             entity_type,
+            entities_appeared,
+            monsters_appeared,
             score,
             win_coins,
             {"Classic", "Loop", "Cross"},
@@ -288,6 +295,7 @@ class SandboxModeTest(unittest.TestCase):
         self.assertEqual(win_coins, 6)
         self.assertEqual(target_index, 4)
         self.assertEqual((entity_kind, entity_type), ("tower", "sniper"))
+        self.assertEqual((entities_appeared, monsters_appeared), (2, 1))
         self.assertEqual(coin_delta, 1)
         self.assertIn("1 point", message)
         self.assertEqual(save_balance.call_count, 2)
@@ -297,6 +305,8 @@ class SandboxModeTest(unittest.TestCase):
             target_index,
             entity_kind,
             entity_type,
+            entities_appeared,
+            monsters_appeared,
             score,
             win_coins,
             {"Classic", "Loop", "Cross"},
@@ -304,35 +314,140 @@ class SandboxModeTest(unittest.TestCase):
         )
         self.assertEqual(
             missed_state,
-            (score, win_coins, target_index, entity_kind, entity_type, False, 0, ""),
+            (
+                score,
+                win_coins,
+                target_index,
+                entity_kind,
+                entity_type,
+                entities_appeared,
+                monsters_appeared,
+                False,
+                0,
+                "",
+            ),
         )
         self.assertEqual(save_balance.call_count, 2)
         save_balance.assert_called_with(6, {"Classic", "Loop", "Cross"})
 
-        rng.choice.side_effect = [1, "monster", "ground"]
+        rng.choice.side_effect = [1, "ground"]
         self.assertEqual(
             main.update_whack_a_mole_round(
-                10, 0.7, target_index, entity_kind, entity_type, 0.1, rng
+                10,
+                0.7,
+                target_index,
+                entity_kind,
+                entity_type,
+                entities_appeared,
+                monsters_appeared,
+                0.1,
+                rng,
             ),
-            (9.9, 0.0, 1, "monster", "ground", False),
+            (9.9, 0.0, 1, "monster", "ground", 3, 2, False),
         )
         self.assertEqual(
             main.update_whack_a_mole_round(
-                0.1, 0.2, target_index, entity_kind, entity_type, 0.1
+                0.1,
+                0.2,
+                target_index,
+                entity_kind,
+                entity_type,
+                entities_appeared,
+                monsters_appeared,
+                0.1,
             ),
-            (0.0, 0.0, None, None, None, True),
+            (0.0, 0.0, None, None, None, 2, 1, True),
         )
+
+    def test_monster_whack_shows_exactly_twenty_monsters_during_the_round(self):
+        rng = main.random.Random(1)
+        time_left = main.WHACK_A_MOLE_DURATION
+        change_timer = 0.0
+        target_index = 0
+        entity_kind = "monster"
+        entity_type = "ground"
+        entities_appeared = 1
+        monsters_appeared = 1
+
+        for _ in range(39):
+            (
+                time_left,
+                change_timer,
+                target_index,
+                entity_kind,
+                entity_type,
+                entities_appeared,
+                monsters_appeared,
+                round_complete,
+            ) = main.update_whack_a_mole_round(
+                time_left,
+                change_timer,
+                target_index,
+                entity_kind,
+                entity_type,
+                entities_appeared,
+                monsters_appeared,
+                main.WHACK_A_MOLE_TARGET_INTERVAL,
+                rng,
+            )
+            self.assertFalse(round_complete)
+
+        self.assertEqual(entities_appeared, 40)
+        self.assertEqual(monsters_appeared, main.WHACK_A_MOLE_MONSTER_COUNT)
+        self.assertEqual(entity_kind, "tower")
+        self.assertGreater(time_left, 0)
+
+        self.assertEqual(
+            main.choose_whack_a_mole_entity(entities_appeared, rng)[0],
+            "tower",
+        )
+
+        (
+            time_left,
+            change_timer,
+            target_index,
+            entity_kind,
+            entity_type,
+            entities_appeared,
+            monsters_appeared,
+            round_complete,
+        ) = main.update_whack_a_mole_round(
+            time_left,
+            change_timer,
+            target_index,
+            entity_kind,
+            entity_type,
+            entities_appeared,
+            monsters_appeared,
+            time_left,
+            rng,
+        )
+        self.assertTrue(round_complete)
+        self.assertEqual(monsters_appeared, main.WHACK_A_MOLE_MONSTER_COUNT)
 
     @patch("main.save_minigame_balance")
     def test_hitting_a_tower_below_zero_loses_a_win_coin(self, save_balance):
         rng = Mock()
-        rng.choice.side_effect = [2, "tower", "basic"]
-        score, win_coins, target_index, kind, tower_type, hit, coin_delta, message = (
+        rng.choice.side_effect = [2, "ghost"]
+        (
+            score,
+            win_coins,
+            target_index,
+            kind,
+            tower_type,
+            entities_appeared,
+            monsters_appeared,
+            hit,
+            coin_delta,
+            message,
+        ) = (
             main.whack_a_mole_hit(
                 main.WHACK_A_MOLE_HOLE_RECTS[1].center,
                 1,
                 "tower",
                 "rapid",
+                2,
+                1,
                 0,
                 10,
                 {"Classic"},
@@ -341,18 +456,20 @@ class SandboxModeTest(unittest.TestCase):
         )
         self.assertTrue(hit)
         self.assertEqual((score, win_coins), (-1, 9))
-        self.assertEqual((target_index, kind, tower_type), (2, "tower", "basic"))
+        self.assertEqual((target_index, kind, tower_type), (2, "monster", "ghost"))
         self.assertEqual(coin_delta, -1)
         self.assertIn("lost 1 win coin", message)
         save_balance.assert_called_once_with(9, {"Classic"})
 
         save_balance.reset_mock()
-        rng.choice.side_effect = [3, "monster", "ghost"]
-        score, win_coins, _, _, _, _, coin_delta, _ = main.whack_a_mole_hit(
+        rng.choice.side_effect = [3, "ghost"]
+        score, win_coins, _, _, _, _, _, _, coin_delta, _ = main.whack_a_mole_hit(
             main.WHACK_A_MOLE_HOLE_RECTS[2].center,
             2,
             "tower",
             "sniper",
+            2,
+            1,
             1,
             9,
             {"Classic"},
@@ -361,12 +478,14 @@ class SandboxModeTest(unittest.TestCase):
         self.assertEqual((score, win_coins, coin_delta), (0, 9, 0))
         save_balance.assert_not_called()
 
-        rng.choice.side_effect = [4, "tower", "basic"]
-        score, win_coins, _, _, _, _, coin_delta, message = main.whack_a_mole_hit(
+        rng.choice.side_effect = [4, "basic"]
+        score, win_coins, _, _, _, _, _, _, coin_delta, message = main.whack_a_mole_hit(
             main.WHACK_A_MOLE_HOLE_RECTS[3].center,
             3,
             "tower",
             "sniper",
+            2,
+            1,
             0,
             0,
             {"Classic"},
@@ -380,6 +499,15 @@ class SandboxModeTest(unittest.TestCase):
     def test_monster_whack_requires_twenty_coins_and_draws_monsters_towers_and_hammer(
         self, save_balance
     ):
+        self.assertEqual(len(main.WHACK_A_MOLE_HOLE_RECTS), 9)
+        self.assertEqual(
+            {(rect.left, rect.top) for rect in main.WHACK_A_MOLE_HOLE_RECTS},
+            {
+                (177 + column * 168, 252 + row * 62)
+                for row in range(3)
+                for column in range(3)
+            },
+        )
         state = main.start_whack_a_mole(19, {"Classic", "Loop", "Cross"})
         self.assertEqual(state[:5], (19, False, 0.0, 0, None))
         self.assertIn("need 20", state[-1])
@@ -393,6 +521,7 @@ class SandboxModeTest(unittest.TestCase):
             mole_playing=True,
             mole_time_left=12.4,
             mole_score=3,
+            mole_monsters_appeared=7,
             mole_target_index=0,
             mole_entity_kind="monster",
             mole_entity_type="ground",
@@ -614,6 +743,138 @@ class SandboxModeTest(unittest.TestCase):
         self.assertNotEqual(paint_surface.get_at((75, 82))[:3], paint_dash.background_color)
         self.assertEqual(classic_surface.get_at((75, 82))[:3], classic.background_color)
         self.assertEqual(paint_surface.get_at((100, 200))[:3], (180, 140, 80))
+
+    def test_home_screen_decorations_follow_active_seasonal_dates(self):
+        self.assertTrue(all(
+            seasonal_map.get("decoration_theme")
+            for seasonal_map in main.SEASONAL_MAPS.values()
+        ))
+
+        event_dates = {
+            "present maze": date(2026, 12, 25),
+            "Gobble Gobble": main.thanksgiving_date(2026),
+            "paint dash": main.holi_date(2026),
+            "birthday rush": date(2026, 1, 16),
+            "ThRiLlErO": date(2026, 10, 31),
+            "muddy mud": date(2026, 4, 22),
+            "homework": date(2026, 8, 19),
+            "1 fish, 2 fish, pi fish, pie fish": date(2026, 3, 14),
+            "hat's away!": date(2026, 3, 17),
+            "circle of lamps": main.diwali_date(2026),
+            "boom boom": main.lunar_new_year_date(2026),
+            "Independence!": date(2026, 7, 4),
+            "That's the easter bunny!": main.easter_date(2026),
+        }
+        for map_name, active_date in event_dates.items():
+            with self.subTest(map_name=map_name):
+                surface = pygame.Surface((main.WIDTH, main.HEIGHT))
+                surface.fill((18, 24, 36))
+                original_pixels = pygame.image.tobytes(surface, "RGB")
+                Game.draw_home_seasonal_decorations(surface, active_date)
+                self.assertNotEqual(pygame.image.tobytes(surface, "RGB"), original_pixels)
+
+        thanksgiving_surface = pygame.Surface((main.WIDTH, main.HEIGHT))
+        thanksgiving_surface.fill((18, 24, 36))
+        Game.draw_home_seasonal_decorations(
+            thanksgiving_surface,
+            main.thanksgiving_date(2026),
+        )
+        turkey_colors = {
+            thanksgiving_surface.get_at((x, y))[:3]
+            for x in range(675, 835)
+            for y in range(470, 630)
+        }
+        self.assertIn((125, 70, 42), turkey_colors)
+        home_buttons = (
+            main.HOME_COSTUMES_RECT,
+            main.ACHIEVEMENTS_BUTTON_RECT,
+            main.BESTIARY_BUTTON_RECT,
+            main.WIKI_BUTTON_RECT,
+            main.PHONE_MODE_BUTTON_RECT,
+        )
+        self.assertTrue(all(
+            not button.colliderect(main.HOME_TURKEY_CLICK_RECT)
+            and not button.colliderect(main.HOME_TURKEY_SPEECH_RECT)
+            for button in home_buttons
+        ))
+        active_thanksgiving = main.thanksgiving_date(2026)
+        self.assertTrue(
+            main.home_turkey_clicked(
+                main.HOME_TURKEY_CLICK_RECT.center,
+                active_thanksgiving,
+            )
+        )
+        self.assertFalse(
+            main.home_turkey_clicked(
+                main.HOME_TURKEY_CLICK_RECT.center,
+                date(2026, 7, 5),
+            )
+        )
+        self.assertFalse(main.home_turkey_clicked((0, 0), active_thanksgiving))
+
+        speech_surface = pygame.Surface((main.WIDTH, main.HEIGHT))
+        speech_surface.fill((18, 24, 36))
+        Game.draw_home_seasonal_decorations(
+            speech_surface,
+            active_thanksgiving,
+            turkey_speech_visible=True,
+        )
+        self.assertEqual(
+            speech_surface.get_at(
+                (main.HOME_TURKEY_SPEECH_RECT.x + 15, main.HOME_TURKEY_SPEECH_RECT.centery)
+            )[:3],
+            (255, 246, 220),
+        )
+
+        christmas_surface = pygame.Surface((main.WIDTH, main.HEIGHT))
+        christmas_surface.fill((18, 24, 36))
+        Game.draw_home_seasonal_decorations(christmas_surface, date(2026, 12, 25))
+        self.assertEqual(christmas_surface.get_at((12, 22))[:3], (255, 74, 74))
+        self.assertEqual(christmas_surface.get_at((828, 22))[:3], (255, 210, 72))
+
+        surface = pygame.Surface((main.WIDTH, main.HEIGHT))
+        surface.fill((18, 24, 36))
+        original_pixels = pygame.image.tobytes(surface, "RGB")
+        Game.draw_home_seasonal_decorations(surface, date(2026, 7, 5))
+        self.assertEqual(pygame.image.tobytes(surface, "RGB"), original_pixels)
+        unrelated_turkey_colors = {
+            surface.get_at((x, y))[:3]
+            for x in range(665, 825)
+            for y in range(470, 630)
+        }
+        self.assertNotIn((125, 70, 42), unrelated_turkey_colors)
+
+        main.draw_map_selection(
+            surface,
+            "Classic",
+            False,
+            {"Classic", "Loop", "Cross"},
+            0,
+            set(),
+            "classic",
+            seasonal_date=date(2026, 7, 4),
+        )
+        self.assertNotEqual(surface.get_at((790, 100))[:3], (18, 24, 36))
+        main.draw_map_selection(
+            surface,
+            "Independence!",
+            False,
+            {"Classic", "Loop", "Cross"},
+            0,
+            set(),
+            "classic",
+            seasonal_date=date(2026, 7, 5),
+        )
+        self.assertEqual(surface.get_at((790, 100))[:3], (18, 24, 36))
+
+        birthday_game = Game(main.get_map_path("birthday rush"), map_name="birthday rush")
+        with patch.object(
+            Game,
+            "draw_home_seasonal_decorations",
+            wraps=Game.draw_home_seasonal_decorations,
+        ) as home_decorations:
+            birthday_game.draw(surface)
+        home_decorations.assert_not_called()
 
     def test_birthday_rush_is_available_only_on_january_sixteenth(self):
         map_name = "birthday rush"

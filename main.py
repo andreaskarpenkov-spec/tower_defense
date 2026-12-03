@@ -768,6 +768,7 @@ SEASONAL_MAPS = {
         "path": MAPS["Spiral"],
         "background": (28, 43, 62),
         "no_grid": True,
+        "decoration_theme": "christmas",
         "present_spawn_chance": 0.18,
         "present_boxes": [
             (180, 170), (380, 170), (580, 170),
@@ -784,6 +785,7 @@ SEASONAL_MAPS = {
         "availability_label": "Thanksgiving week (Monday-Sunday)",
         "path": MAPS["Classic"],
         "background": (65, 53, 38),
+        "decoration_theme": "thanksgiving",
         "turkey": True,
     },
     "paint dash": {
@@ -792,6 +794,7 @@ SEASONAL_MAPS = {
         "availability_label": "Holi day (India)",
         "path": MAPS["Classic"],
         "background": (72, 48, 62),
+        "decoration_theme": "holi",
         "paint_dash": True,
     },
     "birthday rush": {
@@ -802,6 +805,7 @@ SEASONAL_MAPS = {
         "path": MAPS["Spiral"],
         "background": (255, 225, 175),
         "no_grid": True,
+        "decoration_theme": "birthday",
         "cake_spawn_interval": (7.0, 15.0),
     },
     "ThRiLlErO": {
@@ -812,6 +816,7 @@ SEASONAL_MAPS = {
         "path": MAPS["Classic"],
         "background": (15, 12, 24),
         "no_grid": True,
+        "decoration_theme": "halloween",
         "pumpkin_spotlights": True,
     },
     "muddy mud": {
@@ -821,6 +826,7 @@ SEASONAL_MAPS = {
         "end": (4, 22),
         "path": MAPS["Classic"],
         "background": (49, 62, 42),
+        "decoration_theme": "earth_day",
         "earth_spawn_interval": (8.0, 14.0),
     },
     "homework": {
@@ -829,6 +835,7 @@ SEASONAL_MAPS = {
         "availability_label": "Week of August 19 (Monday-Sunday)",
         "path": MAPS["Classic"],
         "background": (48, 57, 78),
+        "decoration_theme": "back_to_school",
         "homework_freeze_interval": 10.0,
         "homework_freeze_duration": 3.0,
         "homework_freeze_count": 3,
@@ -840,6 +847,7 @@ SEASONAL_MAPS = {
         "end": (3, 14),
         "path": MAPS["Classic"],
         "background": (28, 72, 92),
+        "decoration_theme": "pi_day",
         "pi_day_fish": True,
         "pi_day_drop_interval": (8.0, 14.0),
     },
@@ -850,6 +858,7 @@ SEASONAL_MAPS = {
         "end": (3, 17),
         "path": MAPS["Classic"],
         "background": (28, 72, 48),
+        "decoration_theme": "st_patricks_day",
         "leprechaun": True,
     },
     "circle of lamps": {
@@ -858,6 +867,7 @@ SEASONAL_MAPS = {
         "availability_label": "Diwali day (India)",
         "path": MAPS["Classic"],
         "background": (48, 34, 24),
+        "decoration_theme": "diwali",
         "diwali_lamps": True,
     },
     "boom boom": {
@@ -866,6 +876,7 @@ SEASONAL_MAPS = {
         "availability_label": "Lunar New Year day",
         "path": MAPS["Classic"],
         "background": (70, 28, 35),
+        "decoration_theme": "lunar_new_year",
         "boom_boom_firework_interval": 12.0,
     },
     "Independence!": {
@@ -875,6 +886,7 @@ SEASONAL_MAPS = {
         "end": (7, 4),
         "path": MAPS["Classic"],
         "background": (36, 44, 68),
+        "decoration_theme": "independence_day",
         "independence_shooter_interval": 10.0,
         "independence_shooter_duration": 20.0,
     },
@@ -884,6 +896,7 @@ SEASONAL_MAPS = {
         "availability_label": "Easter Sunday",
         "path": MAPS["Classic"],
         "background": (70, 88, 65),
+        "decoration_theme": "easter",
         "easter_egg_interval": 15.0,
         "easter_egg_hatch_delay": 4.0,
     },
@@ -926,6 +939,9 @@ BACKSTORY_STORY_LINES = (
     "quickly end you. Let's hope sick-man stickman can help!",
 )
 HOME_COSTUMES_RECT = pygame.Rect(240, 390, 180, 42)
+HOME_TURKEY_CLICK_RECT = pygame.Rect(WIDTH - 165, HEIGHT - 150, 150, 120)
+HOME_TURKEY_SPEECH_RECT = pygame.Rect(WIDTH - 180, 430, 180, 40)
+HOME_TURKEY_SPEECH_DURATION = 3.0
 SEASONAL_MAPS_BUTTON_RECT = pygame.Rect(240, 445, 180, 42)
 MINIGAMES_BUTTON_RECT = pygame.Rect(240, 500, 180, 42)
 MINIGAMES_BACK_RECT = pygame.Rect(40, HEIGHT - 62, 150, 40)
@@ -935,14 +951,16 @@ SLOT_MACHINE_TAB_RECT = pygame.Rect(190, 132, 210, 38)
 WHACK_A_MOLE_TAB_RECT = pygame.Rect(440, 132, 210, 38)
 WHACK_A_MOLE_PLAY_RECT = pygame.Rect(WIDTH // 2 - 110, 450, 220, 48)
 WHACK_A_MOLE_DURATION = 30.0
+WHACK_A_MOLE_MONSTER_COUNT = 20
+WHACK_A_MOLE_TARGET_INTERVAL = 0.75
 WHACK_A_MOLE_ENTRY_COST = 20
 WHACK_A_MOLE_REWARD_PER_HIT = 1
 WHACK_A_MOLE_PENALTY_PER_NEGATIVE_POINT = 1
 WHACK_A_MOLE_MONSTERS = SLOT_MACHINE_ENEMIES
 WHACK_A_MOLE_TOWERS = tuple(TOWER_TYPES)
 WHACK_A_MOLE_HOLE_RECTS = tuple(
-    pygame.Rect(177 + column * 168, 250 + row * 92, 150, 76)
-    for row in range(2)
+    pygame.Rect(177 + column * 168, 252 + row * 62, 150, 56)
+    for row in range(3)
     for column in range(3)
 )
 SEASONAL_MAPS_BACK_RECT = pygame.Rect(40, HEIGHT - 62, 150, 40)
@@ -1014,6 +1032,13 @@ def is_seasonal_map_available(map_name, today=None):
     if start_day <= end_day:
         return start_day <= current_day <= end_day
     return current_day >= start_day or current_day <= end_day
+
+
+def home_turkey_clicked(position, today=None):
+    return (
+        HOME_TURKEY_CLICK_RECT.collidepoint(position)
+        and is_seasonal_map_available("Gobble Gobble", today)
+    )
 
 
 def thanksgiving_date(year):
@@ -3047,52 +3072,55 @@ class Turkey:
             self.eating_timer = self.eating_duration
 
     def draw(self, surface):
-        center_x, center_y = round(self.x), round(self.y)
-        facing = self.direction
         eating_progress = self.eating_duration - self.eating_timer
         peck = abs(math.sin(eating_progress * math.pi)) if self.eating_timer > 0 else 0
-        body_y = center_y + round(peck * 2)
-        tail_x = center_x - facing * 13
-        for offset, color in zip((-14, 0, 14), ((175, 55, 45), (220, 135, 45), (190, 85, 40))):
-            pygame.draw.polygon(surface, color, [
-                (tail_x, body_y),
-                (tail_x - facing * 19, body_y + offset - 8),
-                (tail_x - facing * 22, body_y + offset + 8),
-            ])
-        pygame.draw.ellipse(surface, (125, 70, 42), (center_x - 17, body_y - 10, 34, 24))
-        pygame.draw.ellipse(surface, (165, 100, 55), (center_x - 7, body_y - 17, 25, 20))
-        head_x = center_x + facing * 15
-        head_y = body_y - 14 + round(peck * 6)
-        pygame.draw.circle(surface, (165, 100, 55), (head_x, head_y), 8)
-        beak_tip_x = head_x + facing * (18 if peck > 0 else 15)
-        beak_open = round(peck * 7)
-        pygame.draw.polygon(surface, (235, 180, 55), [
-            (head_x + facing * 6, head_y),
-            (beak_tip_x, head_y + 1),
-            (head_x + facing * 6, head_y + 3),
+        draw_turkey_sprite(surface, self.x, self.y, self.direction, peck)
+
+
+def draw_turkey_sprite(surface, x, y, facing=1, peck=0):
+    center_x, center_y = round(x), round(y)
+    body_y = center_y + round(peck * 2)
+    tail_x = center_x - facing * 13
+    for offset, color in zip((-14, 0, 14), ((175, 55, 45), (220, 135, 45), (190, 85, 40))):
+        pygame.draw.polygon(surface, color, [
+            (tail_x, body_y),
+            (tail_x - facing * 19, body_y + offset - 8),
+            (tail_x - facing * 22, body_y + offset + 8),
         ])
-        if beak_open:
-            pygame.draw.polygon(surface, (55, 35, 25), [
-                (head_x + facing * 6, head_y + 3),
-                (beak_tip_x, head_y + 1 + beak_open),
-                (head_x + facing * 6, head_y + 5),
-            ])
-            pygame.draw.polygon(surface, (235, 180, 55), [
-                (head_x + facing * 6, head_y + 5),
-                (beak_tip_x, head_y + 1 + beak_open),
-                (head_x + facing * 6, head_y + 3 + beak_open),
-            ])
-            pygame.draw.circle(
-                surface,
-                (245, 220, 150),
-                (head_x + facing * 18, head_y + 5 + beak_open),
-                2,
-            )
-        pygame.draw.ellipse(surface, (185, 45, 50), (head_x + facing * 3, head_y + 3, 5, 10))
-        pygame.draw.circle(surface, (255, 245, 220), (head_x + facing * 2, head_y - 2), 2)
-        pygame.draw.circle(surface, (35, 25, 20), (head_x + facing * 3, head_y - 2), 1)
-        pygame.draw.line(surface, (225, 175, 65), (center_x - 7, body_y + 9), (center_x - 9, body_y + 16), 2)
-        pygame.draw.line(surface, (225, 175, 65), (center_x + 7, body_y + 9), (center_x + 9, body_y + 16), 2)
+    pygame.draw.ellipse(surface, (125, 70, 42), (center_x - 17, body_y - 10, 34, 24))
+    pygame.draw.ellipse(surface, (165, 100, 55), (center_x - 7, body_y - 17, 25, 20))
+    head_x = center_x + facing * 15
+    head_y = body_y - 14 + round(peck * 6)
+    pygame.draw.circle(surface, (165, 100, 55), (head_x, head_y), 8)
+    beak_tip_x = head_x + facing * (18 if peck > 0 else 15)
+    beak_open = round(peck * 7)
+    pygame.draw.polygon(surface, (235, 180, 55), [
+        (head_x + facing * 6, head_y),
+        (beak_tip_x, head_y + 1),
+        (head_x + facing * 6, head_y + 3),
+    ])
+    if beak_open:
+        pygame.draw.polygon(surface, (55, 35, 25), [
+            (head_x + facing * 6, head_y + 3),
+            (beak_tip_x, head_y + 1 + beak_open),
+            (head_x + facing * 6, head_y + 5),
+        ])
+        pygame.draw.polygon(surface, (235, 180, 55), [
+            (head_x + facing * 6, head_y + 5),
+            (beak_tip_x, head_y + 1 + beak_open),
+            (head_x + facing * 6, head_y + 3 + beak_open),
+        ])
+        pygame.draw.circle(
+            surface,
+            (245, 220, 150),
+            (head_x + facing * 18, head_y + 5 + beak_open),
+            2,
+        )
+    pygame.draw.ellipse(surface, (185, 45, 50), (head_x + facing * 3, head_y + 3, 5, 10))
+    pygame.draw.circle(surface, (255, 245, 220), (head_x + facing * 2, head_y - 2), 2)
+    pygame.draw.circle(surface, (35, 25, 20), (head_x + facing * 3, head_y - 2), 1)
+    pygame.draw.line(surface, (225, 175, 65), (center_x - 7, body_y + 9), (center_x - 9, body_y + 16), 2)
+    pygame.draw.line(surface, (225, 175, 65), (center_x + 7, body_y + 9), (center_x + 9, body_y + 16), 2)
 
 
 class PiDayFish:
@@ -5199,6 +5227,357 @@ class Game:
                 pygame.draw.circle(surface, color, (dot_x, dot_y), dot_radius)
             pygame.draw.circle(surface, color, (center_x, center_y), 5)
 
+    @staticmethod
+    def draw_home_seasonal_decorations(surface, today=None, turkey_speech_visible=False):
+        today = today or date.today()
+        themes = tuple(
+            seasonal_map["decoration_theme"]
+            for map_name, seasonal_map in SEASONAL_MAPS.items()
+            if seasonal_map.get("decoration_theme")
+            and is_seasonal_map_available(map_name, today)
+        )
+        if not themes:
+            return
+
+        decoration_layouts = {
+            "christmas": ((90, 92), (750, 92), (790, 570), (652, 604)),
+            "thanksgiving": ((420, 84), (420, 166), (420, 248), (420, 330), (420, 412), (420, 494)),
+            "holi": ((698, 116), (790, 224), (690, 403), (785, 530)),
+            "birthday": ((690, 91), (770, 145), (655, 218), (782, 300), (700, 390), (780, 470)),
+            "halloween": ((710, 84), (790, 162), (700, 248), (790, 340), (710, 454), (790, 535)),
+            "earth_day": ((785, 105), (700, 188), (785, 275), (700, 475), (785, 560)),
+            "back_to_school": ((785, 110), (700, 208), (785, 307), (700, 480), (785, 565)),
+            "pi_day": ((700, 112), (785, 220), (700, 340), (785, 470)),
+            "st_patricks_day": ((780, 105), (700, 195), (785, 292), (700, 395), (785, 500)),
+            "diwali": ((570, 592), (628, 592), (686, 592), (744, 592), (802, 592)),
+            "lunar_new_year": ((690, 115), (755, 115), (820, 115), (722, 210), (790, 210)),
+            "independence_day": ((790, 100), (720, 166), (790, 232), (720, 298), (790, 364)),
+            "easter": ((670, 568), (730, 568), (790, 568), (700, 495), (770, 495)),
+        }
+        if "christmas" in themes:
+            light_colors = (
+                (255, 74, 74),
+                (255, 210, 72),
+                (91, 220, 137),
+                (104, 184, 255),
+                (255, 126, 220),
+            )
+            light_points = []
+            for index in range(17):
+                x = 12 + index * (WIDTH - 24) // 16
+                y = 8 + round(6 * math.sin(index * math.pi / 4))
+                light_points.append((x, y))
+            pygame.draw.lines(surface, (28, 48, 65), False, light_points, 4)
+            pygame.draw.lines(surface, (128, 158, 171), False, light_points, 2)
+            for index, (x, y) in enumerate(light_points):
+                bulb_color = light_colors[index % len(light_colors)]
+                pygame.draw.line(surface, (52, 72, 81), (x, y), (x, y + 6), 2)
+                pygame.draw.ellipse(
+                    surface,
+                    (35, 44, 54),
+                    pygame.Rect(x - 9, y + 5, 18, 23),
+                )
+                pygame.draw.ellipse(
+                    surface,
+                    bulb_color,
+                    pygame.Rect(x - 6, y + 6, 12, 17),
+                )
+                pygame.draw.ellipse(
+                    surface,
+                    (255, 255, 240),
+                    pygame.Rect(x - 3, y + 8, 4, 6),
+                )
+
+        for theme in themes:
+            if theme == "thanksgiving":
+                garland_points = []
+                for y in range(84, 520, 12):
+                    x = 420 + round(18 * math.sin(y / 34))
+                    garland_points.append((x, y))
+                pygame.draw.lines(surface, (112, 73, 42), False, garland_points, 5)
+                leaf_colors = ((207, 87, 43), (224, 153, 49), (156, 63, 47), (235, 190, 83))
+                for index, (x, y) in enumerate(garland_points[::3]):
+                    color = leaf_colors[index % len(leaf_colors)]
+                    pygame.draw.ellipse(surface, color, (x - 18, y - 10, 20, 12))
+                    pygame.draw.ellipse(surface, color, (x + 1, y - 2, 20, 12))
+                turkey_surface = pygame.Surface((80, 80), pygame.SRCALPHA)
+                draw_turkey_sprite(turkey_surface, 40, 40, facing=-1)
+                turkey_surface = pygame.transform.scale(turkey_surface, (160, 160))
+                surface.blit(turkey_surface, (WIDTH - 165, HEIGHT - 170))
+                if turkey_speech_visible:
+                    speech_tail = ((720, 461), (756, 461), (744, 500))
+                    pygame.draw.polygon(surface, (255, 246, 220), speech_tail)
+                    pygame.draw.lines(
+                        surface,
+                        (95, 55, 35),
+                        False,
+                        (speech_tail[0], speech_tail[2], speech_tail[1]),
+                        2,
+                    )
+                    pygame.draw.rect(
+                        surface,
+                        (255, 246, 220),
+                        HOME_TURKEY_SPEECH_RECT,
+                        border_radius=10,
+                    )
+                    pygame.draw.rect(
+                        surface,
+                        (95, 55, 35),
+                        HOME_TURKEY_SPEECH_RECT,
+                        2,
+                        border_radius=10,
+                    )
+                    speech = FONT.render("please don't eat me!", True, (70, 45, 34))
+                    surface.blit(speech, speech.get_rect(center=HOME_TURKEY_SPEECH_RECT.center))
+            elif theme == "holi":
+                powder_colors = ((255, 70, 145), (255, 195, 55), (65, 210, 170), (135, 105, 255))
+                for burst_index, center in enumerate(((685, 120), (790, 267), (690, 428), (790, 530))):
+                    cx, cy = center
+                    for dot_index in range(28):
+                        angle = dot_index * math.tau / 28
+                        radius = 14 + (dot_index % 4) * 7
+                        dot = (round(cx + math.cos(angle) * radius), round(cy + math.sin(angle) * radius))
+                        pygame.draw.circle(
+                            surface,
+                            powder_colors[(dot_index + burst_index) % len(powder_colors)],
+                            dot,
+                            3 + dot_index % 4,
+                        )
+            elif theme == "birthday":
+                balloon_colors = ((244, 79, 112), (76, 174, 231), (255, 190, 63), (162, 107, 218))
+                balloon_points = ((650, 104), (700, 78), (750, 104), (800, 82), (775, 154))
+                for index, (x, y) in enumerate(balloon_points):
+                    color = balloon_colors[index % len(balloon_colors)]
+                    pygame.draw.line(surface, (215, 205, 190), (x, y + 19), (x - 16 + index * 6, y + 92), 2)
+                    pygame.draw.ellipse(surface, color, (x - 17, y - 23, 34, 45))
+                    pygame.draw.ellipse(surface, (255, 235, 215), (x - 9, y - 16, 7, 12))
+                    pygame.draw.polygon(surface, color, ((x - 4, y + 20), (x + 4, y + 20), (x, y + 27)))
+                pygame.draw.lines(surface, (244, 212, 125), False, ((640, 185), (690, 205), (740, 183), (790, 205), (825, 188)), 3)
+            elif theme == "halloween":
+                for index, (x, y) in enumerate(((710, 128), (790, 252), (710, 382), (790, 512))):
+                    pumpkin_color = (239, 112 + index * 8, 33)
+                    pygame.draw.ellipse(surface, (63, 38, 42), (x - 27, y - 19, 54, 43))
+                    for rib_x in (-17, -7, 7, 17):
+                        pygame.draw.ellipse(surface, pumpkin_color, (x + rib_x - 8, y - 17, 18, 38))
+                    pygame.draw.line(surface, (81, 144, 60), (x, y - 17), (x + 4, y - 27), 6)
+                    pygame.draw.polygon(surface, (45, 28, 35), ((x - 17, y - 3), (x - 7, y + 1), (x - 14, y + 8)))
+                    pygame.draw.polygon(surface, (45, 28, 35), ((x + 17, y - 3), (x + 7, y + 1), (x + 14, y + 8)))
+                    pygame.draw.polygon(surface, (45, 28, 35), ((x - 11, y + 14), (x, y + 8), (x + 11, y + 14)))
+            elif theme == "earth_day":
+                pygame.draw.ellipse(surface, (35, 92, 48), (688, 514, 116, 22))
+                pygame.draw.rect(surface, (111, 73, 43), (740, 415, 19, 104), border_radius=8)
+                for cx, cy, radius, color in (
+                    (748, 397, 48, (54, 139, 69)),
+                    (711, 421, 35, (68, 160, 74)),
+                    (781, 427, 37, (79, 174, 78)),
+                    (742, 366, 34, (85, 186, 83)),
+                ):
+                    pygame.draw.circle(surface, color, (cx, cy), radius)
+                pygame.draw.circle(surface, (246, 202, 89), (692, 348), 22)
+                pygame.draw.circle(surface, (255, 223, 125), (692, 348), 15)
+            elif theme == "back_to_school":
+                pygame.draw.polygon(surface, (84, 110, 150), ((660, 474), (750, 448), (817, 478), (727, 507)))
+                pygame.draw.polygon(surface, (232, 237, 245), ((665, 469), (727, 488), (727, 528), (665, 507)))
+                pygame.draw.polygon(surface, (250, 247, 232), ((727, 488), (812, 464), (812, 504), (727, 528)))
+                pygame.draw.line(surface, (117, 132, 155), (727, 488), (727, 528), 3)
+                for line_y in (485, 496, 507):
+                    pygame.draw.line(surface, (147, 161, 181), (674, line_y), (713, line_y + 12), 2)
+                    pygame.draw.line(surface, (147, 161, 181), (740, line_y + 9), (797, line_y - 7), 2)
+                pygame.draw.line(surface, (220, 95, 78), (802, 535), (748, 444), 8)
+                pygame.draw.polygon(surface, (238, 210, 154), ((748, 444), (740, 429), (756, 440)))
+            elif theme == "pi_day":
+                pygame.draw.circle(surface, (119, 70, 43), (744, 470), 53)
+                pygame.draw.circle(surface, (220, 159, 83), (744, 470), 46)
+                pygame.draw.circle(surface, (249, 218, 160), (744, 470), 37)
+                pygame.draw.circle(surface, (197, 119, 58), (744, 470), 29)
+                pygame.draw.line(surface, (245, 220, 176), (744, 470), (787, 470), 4)
+                pygame.draw.line(surface, (245, 220, 176), (744, 470), (723, 433), 4)
+                pygame.draw.line(surface, (245, 220, 176), (744, 470), (723, 507), 4)
+                pi_mark = BACKSTORY_TITLE_FONT.render("π", True, (255, 240, 197))
+                surface.blit(pi_mark, pi_mark.get_rect(center=(744, 470)))
+            elif theme == "st_patricks_day":
+                pygame.draw.ellipse(surface, (25, 82, 44), (704, 470, 120, 35))
+                pygame.draw.rect(surface, (35, 132, 64), (738, 390, 58, 76), border_radius=10)
+                pygame.draw.rect(surface, (19, 68, 38), (738, 390, 58, 76), 4, border_radius=10)
+                pygame.draw.rect(surface, (228, 185, 71), (731, 445, 72, 13))
+                pygame.draw.rect(surface, (240, 210, 115), (755, 445, 22, 13), 3)
+                pygame.draw.ellipse(surface, (35, 132, 64), (722, 375, 90, 35))
+                pygame.draw.ellipse(surface, (19, 68, 38), (722, 375, 90, 35), 4)
+                for cx, cy in ((690, 420), (815, 355), (690, 520), (812, 540)):
+                    for dx, dy in ((0, -10), (-10, 0), (10, 0), (0, 10)):
+                        pygame.draw.circle(surface, (91, 183, 83), (cx + dx, cy + dy), 9)
+                    pygame.draw.circle(surface, (235, 206, 117), (cx, cy), 4)
+            elif theme == "diwali":
+                for index, x in enumerate((570, 625, 680, 735, 790)):
+                    y = 588 - (index % 2) * 10
+                    pygame.draw.line(surface, (116, 74, 42), (x, 552), (x, y - 6), 2)
+                    pygame.draw.ellipse(surface, (204, 105, 40), (x - 22, y - 8, 44, 22))
+                    pygame.draw.arc(surface, (255, 205, 105), (x - 22, y - 17, 44, 29), math.pi, math.tau, 3)
+                    pygame.draw.polygon(surface, (255, 228, 123), ((x, y - 39), (x - 10, y - 8), (x + 10, y - 8)))
+                    pygame.draw.polygon(surface, (255, 248, 204), ((x, y - 29), (x - 4, y - 9), (x + 4, y - 9)))
+                pygame.draw.lines(surface, (235, 178, 80), False, ((540, 550), (650, 525), (760, 550), (820, 530)), 3)
+            elif theme == "lunar_new_year":
+                pygame.draw.lines(surface, (105, 51, 42), False, ((665, 80), (710, 114), (758, 82), (805, 114), (835, 92)), 4)
+                for index, (x, y) in enumerate(((690, 125), (750, 148), (810, 127))):
+                    pygame.draw.line(surface, (111, 69, 45), (x, y - 10), (x, y - 51), 3)
+                    pygame.draw.ellipse(surface, (143, 28, 37), (x - 24, y - 8, 48, 62))
+                    pygame.draw.ellipse(surface, (199, 48, 49), (x - 18, y - 3, 36, 51))
+                    pygame.draw.arc(surface, (246, 197, 93), (x - 18, y + 3, 36, 35), 0, math.tau, 2)
+                    pygame.draw.rect(surface, (248, 203, 101), (x - 7, y + 12, 14, 14), border_radius=4)
+                    pygame.draw.line(surface, (248, 203, 101), (x, y + 54), (x, y + 75), 3)
+                    pygame.draw.circle(surface, (248, 203, 101), (x, y + 77), 4)
+            elif theme == "independence_day":
+                pygame.draw.line(surface, (235, 235, 230), (720, 390), (720, 530), 7)
+                pygame.draw.polygon(surface, (190, 48, 57), ((724, 394), (824, 412), (724, 430)))
+                pygame.draw.polygon(surface, (240, 240, 230), ((724, 405), (808, 420), (724, 437)))
+                pygame.draw.polygon(surface, (55, 80, 145), ((724, 394), (764, 401), (764, 419), (724, 412)))
+                for star_x, star_y in ((734, 402), (750, 407), (734, 414), (750, 415)):
+                    pygame.draw.circle(surface, (255, 255, 240), (star_x, star_y), 2)
+                for cx, cy, radius, color in (
+                    (680, 140, 27, (255, 210, 88)),
+                    (790, 280, 34, (247, 95, 90)),
+                    (690, 330, 22, (122, 184, 255)),
+                    (800, 470, 28, (255, 210, 88)),
+                ):
+                    for ray in range(12):
+                        angle = ray * math.tau / 12
+                        pygame.draw.line(
+                            surface,
+                            color,
+                            (round(cx + math.cos(angle) * (radius * 0.4)), round(cy + math.sin(angle) * (radius * 0.4))),
+                            (round(cx + math.cos(angle) * radius), round(cy + math.sin(angle) * radius)),
+                            3,
+                        )
+                    pygame.draw.circle(surface, color, (cx, cy), 5)
+            elif theme == "easter":
+                pygame.draw.arc(surface, (95, 139, 71), (650, 435, 175, 140), math.pi, math.tau, 8)
+                for index, (x, y, color) in enumerate((
+                    (668, 548, (239, 159, 189)),
+                    (712, 535, (117, 184, 226)),
+                    (760, 548, (246, 207, 104)),
+                    (802, 535, (170, 135, 211)),
+                )):
+                    pygame.draw.ellipse(surface, (84, 105, 76), (x - 17, y + 17, 34, 9))
+                    pygame.draw.ellipse(surface, color, (x - 15, y - 22, 30, 42))
+                    pygame.draw.arc(surface, (250, 241, 220), (x - 11, y - 13, 22, 12), 0, math.pi, 3)
+                    pygame.draw.arc(surface, (250, 241, 220), (x - 11, y - 2, 22, 12), math.pi, math.tau, 3)
+                    pygame.draw.circle(surface, (255, 247, 220), (x - 5, y - 10), 3)
+        decorations = [
+            (theme, center)
+            for theme in themes
+            for center in decoration_layouts.get(theme, ())
+        ]
+        for theme, (center_x, center_y) in decorations:
+            if theme == "christmas":
+                for angle in (0, math.pi / 3, 2 * math.pi / 3):
+                    dx = math.cos(angle) * 16
+                    dy = math.sin(angle) * 16
+                    pygame.draw.line(
+                        surface,
+                        (215, 240, 255),
+                        (round(center_x - dx), round(center_y - dy)),
+                        (round(center_x + dx), round(center_y + dy)),
+                        4,
+                    )
+                pygame.draw.circle(surface, (145, 210, 245), (center_x, center_y), 6)
+            elif theme == "thanksgiving":
+                leaf = [
+                    (center_x, center_y - 13),
+                    (center_x + 10, center_y - 5),
+                    (center_x + 7, center_y + 7),
+                    (center_x, center_y + 11),
+                    (center_x - 8, center_y + 6),
+                    (center_x - 10, center_y - 5),
+                ]
+                pygame.draw.polygon(surface, (210, 103, 39), leaf)
+                pygame.draw.line(
+                    surface, (245, 180, 75), (center_x, center_y - 9), (center_x, center_y + 10), 2
+                )
+            elif theme == "holi":
+                colors = (
+                    (255, 75, 145),
+                    (255, 195, 55),
+                    (70, 210, 170),
+                    (135, 105, 255),
+                    (255, 110, 75),
+                    (95, 175, 255),
+                )
+                for index, color in enumerate(colors):
+                    angle = index * math.tau / len(colors)
+                    petal = (
+                        round(center_x + math.cos(angle) * 13),
+                        round(center_y + math.sin(angle) * 13),
+                    )
+                    pygame.draw.circle(surface, color, petal, 9)
+                pygame.draw.circle(surface, (255, 245, 220), (center_x, center_y), 5)
+            elif theme == "birthday":
+                pygame.draw.ellipse(surface, (245, 83, 115), (center_x - 8, center_y - 12, 16, 20))
+                pygame.draw.polygon(
+                    surface,
+                    (245, 83, 115),
+                    ((center_x - 3, center_y + 7), (center_x + 3, center_y + 7), (center_x, center_y + 12)),
+                )
+                pygame.draw.line(surface, (245, 235, 205), (center_x, center_y + 11), (center_x + 4, center_y + 19), 1)
+            elif theme == "halloween":
+                pygame.draw.ellipse(surface, (231, 105, 28), (center_x - 12, center_y - 9, 24, 19))
+                pygame.draw.line(surface, (89, 143, 57), (center_x, center_y - 10), (center_x + 2, center_y - 15), 4)
+                pygame.draw.circle(surface, (45, 28, 35), (center_x - 5, center_y - 1), 2)
+                pygame.draw.circle(surface, (45, 28, 35), (center_x + 5, center_y - 1), 2)
+                pygame.draw.line(surface, (45, 28, 35), (center_x - 4, center_y + 5), (center_x + 4, center_y + 5), 2)
+            elif theme == "earth_day":
+                pygame.draw.line(surface, (102, 75, 47), (center_x, center_y + 13), (center_x, center_y - 11), 3)
+                pygame.draw.ellipse(surface, (88, 177, 82), (center_x - 12, center_y - 10, 12, 8))
+                pygame.draw.ellipse(surface, (105, 198, 93), (center_x + 1, center_y - 5, 12, 8))
+                pygame.draw.circle(surface, (225, 195, 88), (center_x, center_y - 13), 4)
+            elif theme == "back_to_school":
+                pygame.draw.polygon(
+                    surface,
+                    (207, 220, 244),
+                    ((center_x - 13, center_y - 8), (center_x - 2, center_y - 5),
+                     (center_x - 2, center_y + 10), (center_x - 13, center_y + 7)),
+                )
+                pygame.draw.polygon(
+                    surface,
+                    (235, 240, 250),
+                    ((center_x + 13, center_y - 8), (center_x + 2, center_y - 5),
+                     (center_x + 2, center_y + 10), (center_x + 13, center_y + 7)),
+                )
+                pygame.draw.line(surface, (93, 112, 145), (center_x, center_y - 5), (center_x, center_y + 10), 2)
+            elif theme == "pi_day":
+                pygame.draw.line(surface, (180, 225, 240), (center_x - 10, center_y - 9), (center_x + 10, center_y - 9), 3)
+                pygame.draw.line(surface, (180, 225, 240), (center_x - 6, center_y - 9), (center_x - 6, center_y + 9), 3)
+                pygame.draw.line(surface, (180, 225, 240), (center_x + 6, center_y - 9), (center_x + 6, center_y + 9), 3)
+            elif theme == "st_patricks_day":
+                for dx, dy in ((0, -7), (-7, 0), (7, 0), (0, 7)):
+                    pygame.draw.circle(surface, (102, 190, 83), (center_x + dx, center_y + dy), 5)
+                pygame.draw.line(surface, (102, 190, 83), (center_x + 1, center_y + 7), (center_x + 7, center_y + 15), 3)
+            elif theme == "diwali":
+                pygame.draw.ellipse(surface, (229, 153, 57), (center_x - 13, center_y - 2, 26, 13))
+                pygame.draw.arc(surface, (255, 205, 103), (center_x - 13, center_y - 7, 26, 20), math.pi, math.tau, 2)
+                pygame.draw.polygon(
+                    surface,
+                    (255, 221, 110),
+                    ((center_x, center_y - 17), (center_x - 5, center_y - 3), (center_x + 5, center_y - 3)),
+                )
+            elif theme == "lunar_new_year":
+                pygame.draw.rect(surface, (194, 44, 49), (center_x - 9, center_y - 12, 18, 24), border_radius=5)
+                pygame.draw.line(surface, (248, 202, 97), (center_x - 8, center_y - 4), (center_x + 8, center_y - 4), 2)
+                pygame.draw.line(surface, (248, 202, 97), (center_x - 8, center_y + 4), (center_x + 8, center_y + 4), 2)
+                pygame.draw.line(surface, (248, 202, 97), (center_x, center_y + 12), (center_x, center_y + 17), 2)
+            elif theme == "independence_day":
+                pygame.draw.line(surface, (235, 235, 230), (center_x - 10, center_y - 13), (center_x - 10, center_y + 13), 2)
+                for stripe in range(3):
+                    pygame.draw.rect(
+                        surface,
+                        (190, 48, 57) if stripe % 2 == 0 else (240, 240, 230),
+                        (center_x - 8, center_y - 11 + stripe * 7, 18, 7),
+                    )
+                pygame.draw.rect(surface, (55, 80, 145), (center_x - 8, center_y - 11, 8, 11))
+            elif theme == "easter":
+                pygame.draw.ellipse(surface, (238, 193, 224), (center_x - 9, center_y - 13, 18, 26))
+                pygame.draw.arc(surface, (125, 185, 225), (center_x - 8, center_y - 6, 16, 9), 0, math.pi, 2)
+                pygame.draw.arc(surface, (245, 218, 112), (center_x - 8, center_y + 1, 16, 9), math.pi, math.tau, 2)
+
     def draw_placement_preview(self, surface, mouse_pos):
         if self.game_over:
             return False
@@ -5808,13 +6187,16 @@ def start_whack_a_mole(win_coins, unlocked_maps, rng=None):
             None,
             None,
             None,
+            0,
+            0,
             f"You need {WHACK_A_MOLE_ENTRY_COST} win coins to play.",
         )
     rng = rng or random
     win_coins -= WHACK_A_MOLE_ENTRY_COST
     save_minigame_balance(win_coins, unlocked_maps)
     mole_index = rng.randrange(len(WHACK_A_MOLE_HOLE_RECTS))
-    entity_kind, entity_type = choose_whack_a_mole_entity(rng)
+    entity_kind = "monster"
+    entity_type = rng.choice(WHACK_A_MOLE_MONSTERS)
     return (
         win_coins,
         True,
@@ -5823,13 +6205,18 @@ def start_whack_a_mole(win_coins, unlocked_maps, rng=None):
         mole_index,
         entity_kind,
         entity_type,
+        1,
+        1,
         "Hit monsters and avoid towers! Each monster earns 1 win coin.",
     )
 
 
-def choose_whack_a_mole_entity(rng=None):
+def choose_whack_a_mole_entity(entities_appeared, rng=None):
     rng = rng or random
-    entity_kind = rng.choice(("monster", "tower"))
+    if entities_appeared >= WHACK_A_MOLE_MONSTER_COUNT * 2:
+        entity_kind = "tower"
+    else:
+        entity_kind = "tower" if entities_appeared % 2 else "monster"
     entity_types = WHACK_A_MOLE_MONSTERS if entity_kind == "monster" else WHACK_A_MOLE_TOWERS
     return entity_kind, rng.choice(entity_types)
 
@@ -5848,6 +6235,8 @@ def whack_a_mole_hit(
     mole_index,
     entity_kind,
     entity_type,
+    entities_appeared,
+    monsters_appeared,
     score,
     win_coins,
     unlocked_maps,
@@ -5857,7 +6246,18 @@ def whack_a_mole_hit(
         mole_index is None
         or not WHACK_A_MOLE_HOLE_RECTS[mole_index].collidepoint(position)
     ):
-        return score, win_coins, mole_index, entity_kind, entity_type, False, 0, ""
+        return (
+            score,
+            win_coins,
+            mole_index,
+            entity_kind,
+            entity_type,
+            entities_appeared,
+            monsters_appeared,
+            False,
+            0,
+            "",
+        )
 
     if entity_kind == "monster":
         score += 1
@@ -5883,8 +6283,22 @@ def whack_a_mole_hit(
             message = "-1 point! Avoid towers!"
 
     next_index = move_whack_a_mole(mole_index, rng)
-    next_kind, next_type = choose_whack_a_mole_entity(rng)
-    return score, win_coins, next_index, next_kind, next_type, True, coin_delta, message
+    next_kind, next_type = choose_whack_a_mole_entity(entities_appeared, rng)
+    entities_appeared += 1
+    if next_kind == "monster":
+        monsters_appeared += 1
+    return (
+        score,
+        win_coins,
+        next_index,
+        next_kind,
+        next_type,
+        entities_appeared,
+        monsters_appeared,
+        True,
+        coin_delta,
+        message,
+    )
 
 
 def update_whack_a_mole_round(
@@ -5893,18 +6307,50 @@ def update_whack_a_mole_round(
     mole_index,
     entity_kind,
     entity_type,
+    entities_appeared,
+    monsters_appeared,
     dt,
     rng=None,
 ):
     time_left = max(0.0, time_left - dt)
     if time_left == 0:
-        return time_left, 0.0, None, None, None, True
+        return (
+            time_left,
+            0.0,
+            None,
+            None,
+            None,
+            entities_appeared,
+            monsters_appeared,
+            True,
+        )
     change_timer += dt
-    if change_timer >= 0.75:
+    if change_timer >= WHACK_A_MOLE_TARGET_INTERVAL:
         next_index = move_whack_a_mole(mole_index, rng)
-        next_kind, next_type = choose_whack_a_mole_entity(rng)
-        return time_left, 0.0, next_index, next_kind, next_type, False
-    return time_left, change_timer, mole_index, entity_kind, entity_type, False
+        next_kind, next_type = choose_whack_a_mole_entity(entities_appeared, rng)
+        entities_appeared += 1
+        if next_kind == "monster":
+            monsters_appeared += 1
+        return (
+            time_left,
+            0.0,
+            next_index,
+            next_kind,
+            next_type,
+            entities_appeared,
+            monsters_appeared,
+            False,
+        )
+    return (
+        time_left,
+        change_timer,
+        mole_index,
+        entity_kind,
+        entity_type,
+        entities_appeared,
+        monsters_appeared,
+        False,
+    )
 
 
 def draw_minigames_menu(
@@ -5919,6 +6365,7 @@ def draw_minigames_menu(
     mole_playing=False,
     mole_time_left=0.0,
     mole_score=0,
+    mole_monsters_appeared=0,
     mole_target_index=None,
     mole_entity_kind=None,
     mole_entity_type=None,
@@ -6771,9 +7218,16 @@ def draw_map_selection(
     unlocked_objects=None,
     achievements=None,
     phone_mode=False,
+    seasonal_date=None,
+    turkey_speech_visible=False,
 ):
     unlocked_hats = set(unlocked_hats or {"classic"})
     surface.fill((18, 24, 36))
+    Game.draw_home_seasonal_decorations(
+        surface,
+        seasonal_date,
+        turkey_speech_visible=turkey_speech_visible,
+    )
     title = FONT.render("Select a map before starting:", True, (255, 255, 255))
     surface.blit(title, (40, 40))
     costume_buttons = {}
@@ -7500,12 +7954,15 @@ def main():
     mole_playing = False
     mole_time_left = 0.0
     mole_score = 0
+    mole_entities_appeared = 0
+    mole_monsters_appeared = 0
     mole_coins_earned = 0
     mole_coins_lost = 0
     mole_target_index = None
     mole_entity_kind = None
     mole_entity_type = None
     mole_change_timer = 0.0
+    turkey_speech_timer = 0.0
     preview_costume = menu_equipped_costume
     running = True
     menu_costume_buttons = {}
@@ -7524,6 +7981,7 @@ def main():
 
     while running:
         dt = CLOCK.tick(FPS) / 1000.0
+        turkey_speech_timer = max(0.0, turkey_speech_timer - dt)
         if in_menu and show_backstory:
             backstory_time += dt
             if backstory_time >= BACKSTORY_DURATION:
@@ -7697,6 +8155,8 @@ def main():
                                         mole_target_index,
                                         mole_entity_kind,
                                         mole_entity_type,
+                                        mole_entities_appeared,
+                                        mole_monsters_appeared,
                                         minigames_message,
                                     ) = start_whack_a_mole(menu_win_coins, unlocked_maps)
                                     if mole_playing:
@@ -7818,7 +8278,15 @@ def main():
                             tower_directory_process = open_tower_directory_window(game.sandbox)
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if in_menu:
-                    if show_backstory:
+                    if (
+                        not show_backstory
+                        and not show_seasonal_menu
+                        and not show_minigames_menu
+                        and not show_costume_window
+                        and home_turkey_clicked(event.pos, seasonal_date)
+                    ):
+                        turkey_speech_timer = HOME_TURKEY_SPEECH_DURATION
+                    elif show_backstory:
                         show_backstory = False
                         backstory_time = 0.0
                     elif show_seasonal_menu:
@@ -7841,8 +8309,10 @@ def main():
                     elif show_minigames_menu:
                         if SLOT_MACHINE_TAB_RECT.collidepoint(event.pos):
                             selected_minigame = "slots"
+                            minigames_message = ""
                         elif WHACK_A_MOLE_TAB_RECT.collidepoint(event.pos):
                             selected_minigame = "whack_a_mole"
+                            minigames_message = ""
                         elif MINIGAMES_BACK_RECT.collidepoint(event.pos):
                             show_minigames_menu = False
                         elif (
@@ -7883,6 +8353,8 @@ def main():
                                 mole_target_index,
                                 mole_entity_kind,
                                 mole_entity_type,
+                                mole_entities_appeared,
+                                mole_monsters_appeared,
                                 hit_mole,
                                 coin_delta,
                                 minigames_message,
@@ -7891,6 +8363,8 @@ def main():
                                 mole_target_index,
                                 mole_entity_kind,
                                 mole_entity_type,
+                                mole_entities_appeared,
+                                mole_monsters_appeared,
                                 mole_score,
                                 menu_win_coins,
                                 unlocked_maps,
@@ -7915,6 +8389,8 @@ def main():
                                     mole_target_index,
                                     mole_entity_kind,
                                     mole_entity_type,
+                                    mole_entities_appeared,
+                                    mole_monsters_appeared,
                                     minigames_message,
                                 ) = start_whack_a_mole(menu_win_coins, unlocked_maps)
                                 if mole_playing:
@@ -8190,6 +8666,8 @@ def main():
                 mole_target_index,
                 mole_entity_kind,
                 mole_entity_type,
+                mole_entities_appeared,
+                mole_monsters_appeared,
                 round_complete,
             ) = update_whack_a_mole_round(
                 mole_time_left,
@@ -8197,12 +8675,15 @@ def main():
                 mole_target_index,
                 mole_entity_kind,
                 mole_entity_type,
+                mole_entities_appeared,
+                mole_monsters_appeared,
                 dt,
             )
             if round_complete:
                 mole_playing = False
                 minigames_message = (
-                    f"Time! You scored {mole_score} points and earned "
+                    f"Time! {mole_monsters_appeared} monsters appeared. "
+                    f"You scored {mole_score} points and earned "
                     f"{mole_coins_earned} win coins, losing {mole_coins_lost}."
                 )
 
@@ -8290,6 +8771,7 @@ def main():
                     mole_playing=mole_playing,
                     mole_time_left=mole_time_left,
                     mole_score=mole_score,
+                    mole_monsters_appeared=mole_monsters_appeared,
                     mole_target_index=mole_target_index,
                     mole_entity_kind=mole_entity_kind,
                     mole_entity_type=mole_entity_type,
@@ -8321,6 +8803,8 @@ def main():
                     menu_stickman_objects,
                     load_achievements(),
                     phone_mode=phone_mode,
+                    seasonal_date=seasonal_date,
+                    turkey_speech_visible=turkey_speech_timer > 0,
                 )
         else:
             if not seasonal_date_panel_open:
