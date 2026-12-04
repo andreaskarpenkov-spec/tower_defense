@@ -831,6 +831,117 @@ class SandboxModeTest(unittest.TestCase):
         Game.draw_home_seasonal_decorations(christmas_surface, date(2026, 12, 25))
         self.assertEqual(christmas_surface.get_at((12, 22))[:3], (255, 74, 74))
         self.assertEqual(christmas_surface.get_at((828, 22))[:3], (255, 210, 72))
+        first_light = main.christmas_light_positions()[0]
+        self.assertTrue(
+            main.home_christmas_light_clicked(
+                (first_light[0], first_light[1] + 14),
+                date(2026, 12, 25),
+            )
+        )
+        self.assertEqual(
+            main.home_christmas_light_index_at(
+                (first_light[0], first_light[1] + 14),
+                date(2026, 12, 25),
+            ),
+            0,
+        )
+        self.assertFalse(
+            main.home_christmas_light_clicked(
+                (first_light[0], first_light[1] + 14),
+                date(2026, 12, 2),
+            )
+        )
+        light_state = set(range(len(main.christmas_light_positions())))
+        light_state.remove(0)
+        independent_lights_surface = pygame.Surface((main.WIDTH, main.HEIGHT))
+        independent_lights_surface.fill((18, 24, 36))
+        Game.draw_home_seasonal_decorations(
+            independent_lights_surface,
+            date(2026, 12, 25),
+            christmas_lights_on=light_state,
+        )
+        first_x, first_y = main.christmas_light_positions()[0]
+        second_x, second_y = main.christmas_light_positions()[1]
+        self.assertEqual(
+            independent_lights_surface.get_at((first_x, first_y + 14))[:3],
+            (64, 70, 78),
+        )
+        self.assertEqual(
+            independent_lights_surface.get_at((second_x, second_y + 14))[:3],
+            (255, 210, 72),
+        )
+        unlit_surface = pygame.Surface((main.WIDTH, main.HEIGHT))
+        unlit_surface.fill((18, 24, 36))
+        Game.draw_home_seasonal_decorations(
+            unlit_surface,
+            date(2026, 12, 25),
+            christmas_lights_on=False,
+        )
+        self.assertEqual(unlit_surface.get_at((12, 22))[:3], (64, 70, 78))
+
+        birthday_date = date(2026, 1, 16)
+        first_balloon = main.HOME_BIRTHDAY_BALLOON_POINTS[0]
+        second_balloon = main.HOME_BIRTHDAY_BALLOON_POINTS[1]
+        self.assertEqual(
+            main.home_birthday_balloon_index_at(first_balloon, birthday_date),
+            0,
+        )
+        for index, balloon_position in enumerate(main.HOME_BIRTHDAY_BALLOON_POINTS):
+            with self.subTest(balloon_index=index):
+                self.assertEqual(
+                    main.home_birthday_balloon_index_at(balloon_position, birthday_date),
+                    index,
+                )
+        small_balloon_offset = len(main.HOME_BIRTHDAY_BALLOON_POINTS)
+        for index, balloon_position in enumerate(main.HOME_BIRTHDAY_SMALL_BALLOON_POINTS):
+            with self.subTest(small_balloon_index=index):
+                self.assertEqual(
+                    main.home_birthday_balloon_index_at(balloon_position, birthday_date),
+                    small_balloon_offset + index,
+                )
+        self.assertIsNone(
+            main.home_birthday_balloon_index_at(first_balloon, date(2026, 1, 15))
+        )
+        birthday_surface = pygame.Surface((main.WIDTH, main.HEIGHT))
+        birthday_surface.fill((18, 24, 36))
+        Game.draw_home_seasonal_decorations(
+            birthday_surface,
+            birthday_date,
+            birthday_balloons_visible=set(
+                range(
+                    1,
+                    len(main.HOME_BIRTHDAY_BALLOON_POINTS)
+                    + len(main.HOME_BIRTHDAY_SMALL_BALLOON_POINTS),
+                )
+            ),
+        )
+        self.assertEqual(birthday_surface.get_at(first_balloon)[:3], (18, 24, 36))
+        self.assertEqual(birthday_surface.get_at(second_balloon)[:3], (76, 174, 231))
+        plain_popped_surface = pygame.Surface((main.WIDTH, main.HEIGHT))
+        plain_popped_surface.fill((18, 24, 36))
+        Game.draw_home_seasonal_decorations(
+            plain_popped_surface,
+            birthday_date,
+            birthday_balloons_visible=set(),
+        )
+        animated_birthday_surface = pygame.Surface((main.WIDTH, main.HEIGHT))
+        animated_birthday_surface.fill((18, 24, 36))
+        Game.draw_home_seasonal_decorations(
+            animated_birthday_surface,
+            birthday_date,
+            birthday_balloons_visible=set(),
+            birthday_balloon_pop_animations={
+                index: main.HOME_BIRTHDAY_BALLOON_POP_DURATION / 2
+                for index in range(
+                    len(main.HOME_BIRTHDAY_BALLOON_POINTS)
+                    + len(main.HOME_BIRTHDAY_SMALL_BALLOON_POINTS)
+                )
+            },
+        )
+        self.assertNotEqual(
+            pygame.image.tobytes(animated_birthday_surface, "RGB"),
+            pygame.image.tobytes(plain_popped_surface, "RGB"),
+        )
 
         surface = pygame.Surface((main.WIDTH, main.HEIGHT))
         surface.fill((18, 24, 36))
@@ -875,6 +986,58 @@ class SandboxModeTest(unittest.TestCase):
         ) as home_decorations:
             birthday_game.draw(surface)
         home_decorations.assert_not_called()
+
+    def test_other_active_seasonal_decorations_trigger_click_animations(self):
+        examples = (
+            ("halloween", date(2026, 10, 31), (710, 128)),
+            ("holi", main.holi_date(2026), (685, 120)),
+            ("earth_day", date(2026, 4, 22), (748, 397)),
+            ("back_to_school", date(2026, 8, 19), (740, 485)),
+            ("pi_day", date(2026, 3, 14), (744, 470)),
+            ("st_patricks_day", date(2026, 3, 17), (767, 420)),
+            ("diwali", main.diwali_date(2026), (570, 580)),
+            ("lunar_new_year", main.lunar_new_year_date(2026), (690, 145)),
+            ("independence_day", date(2026, 7, 4), (680, 140)),
+            ("easter", main.easter_date(2026), (668, 547)),
+        )
+        for theme, active_date, position in examples:
+            with self.subTest(theme=theme):
+                target = main.home_seasonal_decoration_at(position, active_date)
+                self.assertIsNotNone(target)
+                self.assertEqual(target[0], theme)
+                self.assertIsNone(main.home_seasonal_decoration_at(position, date(2026, 7, 5)))
+
+        active_date = date(2026, 10, 31)
+        effect = (*main.home_seasonal_decoration_at((710, 128), active_date),
+                  main.HOME_SEASONAL_CLICK_ANIMATION_DURATION / 2)
+        plain_surface = pygame.Surface((main.WIDTH, main.HEIGHT))
+        animated_surface = pygame.Surface((main.WIDTH, main.HEIGHT))
+        plain_surface.fill((18, 24, 36))
+        animated_surface.fill((18, 24, 36))
+        Game.draw_home_seasonal_decorations(plain_surface, active_date)
+        Game.draw_home_seasonal_decorations(
+            animated_surface,
+            active_date,
+            seasonal_click_animations=(effect,),
+        )
+        self.assertNotEqual(
+            pygame.image.tobytes(animated_surface, "RGB"),
+            pygame.image.tobytes(plain_surface, "RGB"),
+        )
+        themed_effects = set()
+        for theme, active_date, position in examples:
+            target = main.home_seasonal_decoration_at(position, active_date)
+            themed_surface = pygame.Surface((main.WIDTH, main.HEIGHT))
+            themed_surface.fill((18, 24, 36))
+            main.draw_home_seasonal_click_animation(
+                themed_surface,
+                theme,
+                (300, 300),
+                target[2],
+                0.5,
+            )
+            themed_effects.add(pygame.image.tobytes(themed_surface, "RGB"))
+        self.assertEqual(len(themed_effects), len(examples))
 
     def test_birthday_rush_is_available_only_on_january_sixteenth(self):
         map_name = "birthday rush"

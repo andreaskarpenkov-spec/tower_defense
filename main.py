@@ -942,6 +942,18 @@ HOME_COSTUMES_RECT = pygame.Rect(240, 390, 180, 42)
 HOME_TURKEY_CLICK_RECT = pygame.Rect(WIDTH - 165, HEIGHT - 150, 150, 120)
 HOME_TURKEY_SPEECH_RECT = pygame.Rect(WIDTH - 180, 430, 180, 40)
 HOME_TURKEY_SPEECH_DURATION = 3.0
+HOME_CHRISTMAS_LIGHT_CLICK_RADIUS = 12
+HOME_BIRTHDAY_BALLOON_POINTS = ((650, 104), (700, 78), (750, 104), (800, 82), (775, 154))
+HOME_BIRTHDAY_SMALL_BALLOON_POINTS = (
+    (690, 91),
+    (770, 145),
+    (655, 218),
+    (782, 300),
+    (700, 390),
+    (780, 470),
+)
+HOME_BIRTHDAY_BALLOON_POP_DURATION = 0.45
+HOME_SEASONAL_CLICK_ANIMATION_DURATION = 0.55
 SEASONAL_MAPS_BUTTON_RECT = pygame.Rect(240, 445, 180, 42)
 MINIGAMES_BUTTON_RECT = pygame.Rect(240, 500, 180, 42)
 MINIGAMES_BACK_RECT = pygame.Rect(40, HEIGHT - 62, 150, 40)
@@ -1039,6 +1051,205 @@ def home_turkey_clicked(position, today=None):
         HOME_TURKEY_CLICK_RECT.collidepoint(position)
         and is_seasonal_map_available("Gobble Gobble", today)
     )
+
+
+def christmas_light_positions():
+    return tuple(
+        (
+            12 + index * (WIDTH - 24) // 16,
+            8 + round(6 * math.sin(index * math.pi / 4)),
+        )
+        for index in range(17)
+    )
+
+
+def home_christmas_light_index_at(position, today=None):
+    if not is_seasonal_map_available("present maze", today):
+        return None
+    click_x, click_y = position
+    for index, (x, y) in enumerate(christmas_light_positions()):
+        if (
+            abs(click_x - x) <= HOME_CHRISTMAS_LIGHT_CLICK_RADIUS
+            and y + 3 <= click_y <= y + 27
+        ):
+            return index
+    return None
+
+
+def home_christmas_light_clicked(position, today=None):
+    return home_christmas_light_index_at(position, today) is not None
+
+
+def home_birthday_balloon_index_at(position, today=None):
+    if not is_seasonal_map_available("birthday rush", today):
+        return None
+    small_balloon_offset = len(HOME_BIRTHDAY_BALLOON_POINTS)
+    for index, (x, y) in enumerate(HOME_BIRTHDAY_SMALL_BALLOON_POINTS):
+        if pygame.Rect(x - 8, y - 12, 16, 20).collidepoint(position):
+            return small_balloon_offset + index
+    for index, (x, y) in enumerate(HOME_BIRTHDAY_BALLOON_POINTS):
+        if pygame.Rect(x - 17, y - 23, 34, 45).collidepoint(position):
+            return index
+    return None
+
+
+def home_seasonal_decoration_at(position, today=None):
+    click_targets = {
+        "halloween": tuple(
+            (pygame.Rect(x - 30, y - 25, 60, 50), (x, y), (255, 170, 72))
+            for x, y in ((710, 128), (790, 252), (710, 382), (790, 512))
+        ),
+        "holi": tuple(
+            (pygame.Rect(x - 50, y - 50, 100, 100), (x, y), (255, 110, 180))
+            for x, y in ((685, 120), (790, 267), (690, 428), (790, 530))
+        ),
+        "earth_day": (
+            (pygame.Rect(688, 330, 125, 175), (748, 397), (91, 190, 96)),
+            (pygame.Rect(668, 324, 48, 48), (692, 348), (255, 220, 105)),
+        ),
+        "back_to_school": (
+            (pygame.Rect(655, 425, 170, 120), (740, 485), (225, 235, 250)),
+        ),
+        "pi_day": (
+            (pygame.Rect(685, 410, 118, 118), (744, 470), (240, 190, 115)),
+        ),
+        "st_patricks_day": (
+            (pygame.Rect(715, 365, 110, 115), (767, 420), (82, 185, 88)),
+            *tuple(
+                (pygame.Rect(x - 22, y - 22, 44, 44), (x, y), (112, 205, 103))
+                for x, y in ((690, 420), (815, 355), (690, 520), (812, 540))
+            ),
+        ),
+        "diwali": tuple(
+            (
+                pygame.Rect(x - 24, y - 28, 48, 45),
+                (x, y - 8),
+                (255, 211, 105),
+            )
+            for index, x in enumerate((570, 625, 680, 735, 790))
+            for y in (588 - (index % 2) * 10,)
+        ),
+        "lunar_new_year": tuple(
+            (pygame.Rect(x - 26, y - 10, 52, 70), (x, y + 20), (245, 90, 75))
+            for x, y in ((690, 125), (750, 148), (810, 127))
+        ),
+        "independence_day": (
+            *tuple(
+                (pygame.Rect(x - 42, y - 42, 84, 84), (x, y), color)
+                for x, y, color in (
+                    (680, 140, (255, 210, 88)),
+                    (790, 280, (247, 95, 90)),
+                    (690, 330, (122, 184, 255)),
+                    (800, 470, (255, 210, 88)),
+                )
+            ),
+            (pygame.Rect(715, 385, 115, 155), (770, 455), (255, 255, 240)),
+        ),
+        "easter": tuple(
+            (pygame.Rect(x - 18, y - 24, 36, 48), (x, y - 1), color)
+            for x, y, color in (
+                (668, 548, (239, 159, 189)),
+                (712, 535, (117, 184, 226)),
+                (760, 548, (246, 207, 104)),
+                (802, 535, (170, 135, 211)),
+                (670, 495, (239, 159, 189)),
+                (700, 495, (117, 184, 226)),
+                (730, 495, (246, 207, 104)),
+                (760, 495, (170, 135, 211)),
+            )
+        ),
+    }
+
+    for map_name, seasonal_map in SEASONAL_MAPS.items():
+        theme = seasonal_map.get("decoration_theme")
+        if theme not in click_targets or not is_seasonal_map_available(map_name, today):
+            continue
+        for hit_rect, center, color in click_targets[theme]:
+            if hit_rect.collidepoint(position):
+                return theme, center, color
+    return None
+
+
+def draw_home_seasonal_click_animation(surface, theme, center, color, progress):
+    x, y = center
+    progress = clamp(progress, 0, 1)
+    if theme == "halloween":
+        pygame.draw.circle(surface, (255, 190, 65), center, round(8 + progress * 13), 2)
+        pygame.draw.polygon(surface, (255, 235, 135), ((x - 8, y - 3), (x - 2, y - 1), (x - 7, y + 3)))
+        pygame.draw.polygon(surface, (255, 235, 135), ((x + 8, y - 3), (x + 2, y - 1), (x + 7, y + 3)))
+        pygame.draw.polygon(
+            surface,
+            (255, 210, 105),
+            ((x - 7, y + 7), (x - 3, y + 5), (x, y + 8), (x + 3, y + 5), (x + 7, y + 7), (x, y + 12)),
+        )
+    elif theme == "holi":
+        powder_colors = ((255, 75, 145), (255, 195, 55), (70, 210, 170), (135, 105, 255))
+        for index in range(16):
+            angle = index * math.tau / 16
+            distance = round(4 + progress * 30)
+            dot = (round(x + math.cos(angle) * distance), round(y + math.sin(angle) * distance))
+            pygame.draw.circle(surface, powder_colors[index % len(powder_colors)], dot, 3 + index % 3)
+    elif theme == "earth_day":
+        stem_height = round(8 + progress * 28)
+        pygame.draw.line(surface, (92, 175, 76), (x, y + 18), (x, y + 18 - stem_height), 3)
+        leaf_y = y + 18 - stem_height
+        pygame.draw.ellipse(surface, (70, 190, 84), (x - 15, leaf_y - 6, 14, 8))
+        pygame.draw.ellipse(surface, (100, 210, 92), (x + 1, leaf_y - 10, 14, 8))
+        pygame.draw.circle(surface, (255, 215, 90), (x, leaf_y - 5), 3)
+    elif theme == "back_to_school":
+        grade = BACKSTORY_TITLE_FONT.render("A+", True, (55, 125, 210))
+        surface.blit(grade, grade.get_rect(center=(x, y - 14)))
+        pygame.draw.line(surface, (220, 75, 65), (x - 12, y + 12), (x - 12 + round(24 * progress), y + 12), 3)
+    elif theme == "pi_day":
+        rise = round(24 * progress)
+        slice_points = ((x - 13, y - rise), (x + 13, y - rise), (x, y - 18 - rise))
+        pygame.draw.polygon(surface, (245, 205, 125), slice_points)
+        pygame.draw.polygon(surface, (160, 95, 55), slice_points, 2)
+        pygame.draw.circle(surface, (190, 65, 55), (x, y - 8 - rise), 3)
+    elif theme == "st_patricks_day":
+        for index, dx in enumerate((-18, 0, 18)):
+            coin_y = y - round(progress * (18 + index * 6))
+            pygame.draw.circle(surface, (255, 211, 75), (x + dx, coin_y), 7)
+            pygame.draw.circle(surface, (181, 120, 35), (x + dx, coin_y), 7, 1)
+            pygame.draw.line(surface, (255, 242, 165), (x + dx, coin_y - 4), (x + dx, coin_y + 4), 2)
+    elif theme == "diwali":
+        flame_height = round(8 + progress * 19)
+        pygame.draw.polygon(
+            surface,
+            (255, 145, 35),
+            ((x, y + 8), (x - 8, y + 4), (x - 3, y - flame_height), (x + 5, y - flame_height + 2), (x + 8, y + 4)),
+        )
+        pygame.draw.polygon(
+            surface,
+            (255, 235, 115),
+            ((x, y + 4), (x - 3, y + 2), (x, y - flame_height + 6), (x + 4, y + 2)),
+        )
+    elif theme == "lunar_new_year":
+        sway = round(math.sin(progress * math.pi) * 7)
+        lantern_y = y - round(progress * 10)
+        pygame.draw.line(surface, (248, 202, 97), (x, lantern_y - 17), (x + sway, lantern_y - 11), 2)
+        pygame.draw.ellipse(surface, (194, 44, 49), (x - 9 + sway, lantern_y - 11, 18, 22))
+        pygame.draw.line(surface, (255, 218, 112), (x + sway, lantern_y + 11), (x + sway, lantern_y + 19), 2)
+    elif theme == "independence_day":
+        firework_colors = ((255, 210, 88), (247, 95, 90), (122, 184, 255), (255, 255, 240))
+        for index in range(12):
+            angle = index * math.tau / 12
+            inner = round(progress * 6)
+            outer = round(progress * 30)
+            pygame.draw.line(
+                surface,
+                firework_colors[index % len(firework_colors)],
+                (round(x + math.cos(angle) * inner), round(y + math.sin(angle) * inner)),
+                (round(x + math.cos(angle) * outer), round(y + math.sin(angle) * outer)),
+                3,
+            )
+    elif theme == "easter":
+        chick_y = y - round(progress * 16)
+        pygame.draw.ellipse(surface, (255, 222, 90), (x - 9, chick_y - 8, 18, 16))
+        pygame.draw.circle(surface, (70, 55, 40), (x + 4, chick_y - 3), 1)
+        pygame.draw.polygon(surface, (245, 130, 45), ((x + 7, chick_y), (x + 13, chick_y + 2), (x + 7, chick_y + 4)))
+        pygame.draw.polygon(surface, (238, 193, 224), ((x - 12, y + 10), (x - 1, y + 4), (x - 5, y + 15)))
+        pygame.draw.polygon(surface, (238, 193, 224), ((x + 12, y + 10), (x + 1, y + 4), (x + 5, y + 15)))
 
 
 def thanksgiving_date(year):
@@ -5228,7 +5439,15 @@ class Game:
             pygame.draw.circle(surface, color, (center_x, center_y), 5)
 
     @staticmethod
-    def draw_home_seasonal_decorations(surface, today=None, turkey_speech_visible=False):
+    def draw_home_seasonal_decorations(
+        surface,
+        today=None,
+        turkey_speech_visible=False,
+        christmas_lights_on=True,
+        birthday_balloons_visible=None,
+        birthday_balloon_pop_animations=None,
+        seasonal_click_animations=None,
+    ):
         today = today or date.today()
         themes = tuple(
             seasonal_map["decoration_theme"]
@@ -5243,7 +5462,7 @@ class Game:
             "christmas": ((90, 92), (750, 92), (790, 570), (652, 604)),
             "thanksgiving": ((420, 84), (420, 166), (420, 248), (420, 330), (420, 412), (420, 494)),
             "holi": ((698, 116), (790, 224), (690, 403), (785, 530)),
-            "birthday": ((690, 91), (770, 145), (655, 218), (782, 300), (700, 390), (780, 470)),
+            "birthday": HOME_BIRTHDAY_SMALL_BALLOON_POINTS,
             "halloween": ((710, 84), (790, 162), (700, 248), (790, 340), (710, 454), (790, 535)),
             "earth_day": ((785, 105), (700, 188), (785, 275), (700, 475), (785, 560)),
             "back_to_school": ((785, 110), (700, 208), (785, 307), (700, 480), (785, 565)),
@@ -5262,15 +5481,20 @@ class Game:
                 (104, 184, 255),
                 (255, 126, 220),
             )
-            light_points = []
-            for index in range(17):
-                x = 12 + index * (WIDTH - 24) // 16
-                y = 8 + round(6 * math.sin(index * math.pi / 4))
-                light_points.append((x, y))
+            light_points = christmas_light_positions()
             pygame.draw.lines(surface, (28, 48, 65), False, light_points, 4)
             pygame.draw.lines(surface, (128, 158, 171), False, light_points, 2)
             for index, (x, y) in enumerate(light_points):
-                bulb_color = light_colors[index % len(light_colors)]
+                light_is_on = (
+                    christmas_lights_on
+                    if isinstance(christmas_lights_on, bool)
+                    else index in christmas_lights_on
+                )
+                bulb_color = (
+                    light_colors[index % len(light_colors)]
+                    if light_is_on
+                    else (64, 70, 78)
+                )
                 pygame.draw.line(surface, (52, 72, 81), (x, y), (x, y + 6), 2)
                 pygame.draw.ellipse(
                     surface,
@@ -5282,11 +5506,12 @@ class Game:
                     bulb_color,
                     pygame.Rect(x - 6, y + 6, 12, 17),
                 )
-                pygame.draw.ellipse(
-                    surface,
-                    (255, 255, 240),
-                    pygame.Rect(x - 3, y + 8, 4, 6),
-                )
+                if light_is_on:
+                    pygame.draw.ellipse(
+                        surface,
+                        (255, 255, 240),
+                        pygame.Rect(x - 3, y + 8, 4, 6),
+                    )
 
         for theme in themes:
             if theme == "thanksgiving":
@@ -5345,14 +5570,63 @@ class Game:
                         )
             elif theme == "birthday":
                 balloon_colors = ((244, 79, 112), (76, 174, 231), (255, 190, 63), (162, 107, 218))
-                balloon_points = ((650, 104), (700, 78), (750, 104), (800, 82), (775, 154))
-                for index, (x, y) in enumerate(balloon_points):
+                for index, (x, y) in enumerate(HOME_BIRTHDAY_BALLOON_POINTS):
+                    if (
+                        birthday_balloons_visible is not None
+                        and index not in birthday_balloons_visible
+                    ):
+                        continue
                     color = balloon_colors[index % len(balloon_colors)]
                     pygame.draw.line(surface, (215, 205, 190), (x, y + 19), (x - 16 + index * 6, y + 92), 2)
                     pygame.draw.ellipse(surface, color, (x - 17, y - 23, 34, 45))
                     pygame.draw.ellipse(surface, (255, 235, 215), (x - 9, y - 16, 7, 12))
                     pygame.draw.polygon(surface, color, ((x - 4, y + 20), (x + 4, y + 20), (x, y + 27)))
                 pygame.draw.lines(surface, (244, 212, 125), False, ((640, 185), (690, 205), (740, 183), (790, 205), (825, 188)), 3)
+                for index, time_left in (birthday_balloon_pop_animations or {}).items():
+                    is_small_balloon = index >= len(HOME_BIRTHDAY_BALLOON_POINTS)
+                    if is_small_balloon:
+                        x, y = HOME_BIRTHDAY_SMALL_BALLOON_POINTS[
+                            index - len(HOME_BIRTHDAY_BALLOON_POINTS)
+                        ]
+                    else:
+                        x, y = HOME_BIRTHDAY_BALLOON_POINTS[index]
+                    progress = clamp(
+                        1 - time_left / HOME_BIRTHDAY_BALLOON_POP_DURATION,
+                        0,
+                        1,
+                    )
+                    burst_color = (
+                        (245, 83, 115)
+                        if is_small_balloon
+                        else balloon_colors[index % len(balloon_colors)]
+                    )
+                    burst_radius = 14 if is_small_balloon else 22
+                    ring_radius = round(4 + burst_radius * progress)
+                    pygame.draw.circle(
+                        surface,
+                        (255, 245, 220),
+                        (x, y),
+                        ring_radius,
+                        2,
+                    )
+                    for shard_index in range(8):
+                        angle = shard_index * math.tau / 8
+                        distance = round(progress * (18 if is_small_balloon else 28))
+                        shard_x = round(x + math.cos(angle) * distance)
+                        shard_y = round(y + math.sin(angle) * distance)
+                        pygame.draw.line(
+                            surface,
+                            burst_color,
+                            (x, y),
+                            (shard_x, shard_y),
+                            2,
+                        )
+                        pygame.draw.circle(
+                            surface,
+                            burst_color if shard_index % 2 == 0 else (255, 245, 220),
+                            (shard_x, shard_y),
+                            max(1, round(4 * (1 - progress))),
+                        )
             elif theme == "halloween":
                 for index, (x, y) in enumerate(((710, 128), (790, 252), (710, 382), (790, 512))):
                     pumpkin_color = (239, 112 + index * 8, 33)
@@ -5463,11 +5737,18 @@ class Game:
                     pygame.draw.arc(surface, (250, 241, 220), (x - 11, y - 2, 22, 12), math.pi, math.tau, 3)
                     pygame.draw.circle(surface, (255, 247, 220), (x - 5, y - 10), 3)
         decorations = [
-            (theme, center)
+            (theme, index, center)
             for theme in themes
-            for center in decoration_layouts.get(theme, ())
+            for index, center in enumerate(decoration_layouts.get(theme, ()))
         ]
-        for theme, (center_x, center_y) in decorations:
+        for theme, decoration_index, (center_x, center_y) in decorations:
+            if (
+                theme == "birthday"
+                and birthday_balloons_visible is not None
+                and len(HOME_BIRTHDAY_BALLOON_POINTS) + decoration_index
+                not in birthday_balloons_visible
+            ):
+                continue
             if theme == "christmas":
                 for angle in (0, math.pi / 3, 2 * math.pi / 3):
                     dx = math.cos(angle) * 16
@@ -5577,6 +5858,15 @@ class Game:
                 pygame.draw.ellipse(surface, (238, 193, 224), (center_x - 9, center_y - 13, 18, 26))
                 pygame.draw.arc(surface, (125, 185, 225), (center_x - 8, center_y - 6, 16, 9), 0, math.pi, 2)
                 pygame.draw.arc(surface, (245, 218, 112), (center_x - 8, center_y + 1, 16, 9), math.pi, math.tau, 2)
+        for theme, center, color, time_left in seasonal_click_animations or ():
+            if theme not in themes:
+                continue
+            progress = clamp(
+                1 - time_left / HOME_SEASONAL_CLICK_ANIMATION_DURATION,
+                0,
+                1,
+            )
+            draw_home_seasonal_click_animation(surface, theme, center, color, progress)
 
     def draw_placement_preview(self, surface, mouse_pos):
         if self.game_over:
@@ -7220,6 +7510,10 @@ def draw_map_selection(
     phone_mode=False,
     seasonal_date=None,
     turkey_speech_visible=False,
+    christmas_lights_on=True,
+    birthday_balloons_visible=None,
+    birthday_balloon_pop_animations=None,
+    seasonal_click_animations=None,
 ):
     unlocked_hats = set(unlocked_hats or {"classic"})
     surface.fill((18, 24, 36))
@@ -7227,6 +7521,10 @@ def draw_map_selection(
         surface,
         seasonal_date,
         turkey_speech_visible=turkey_speech_visible,
+        christmas_lights_on=christmas_lights_on,
+        birthday_balloons_visible=birthday_balloons_visible,
+        birthday_balloon_pop_animations=birthday_balloon_pop_animations,
+        seasonal_click_animations=seasonal_click_animations,
     )
     title = FONT.render("Select a map before starting:", True, (255, 255, 255))
     surface.blit(title, (40, 40))
@@ -7963,6 +8261,15 @@ def main():
     mole_entity_type = None
     mole_change_timer = 0.0
     turkey_speech_timer = 0.0
+    christmas_lights_on = set(range(len(christmas_light_positions())))
+    birthday_balloons_visible = set(
+        range(
+            len(HOME_BIRTHDAY_BALLOON_POINTS)
+            + len(HOME_BIRTHDAY_SMALL_BALLOON_POINTS)
+        )
+    )
+    birthday_balloon_pop_animations = {}
+    seasonal_click_animations = []
     preview_costume = menu_equipped_costume
     running = True
     menu_costume_buttons = {}
@@ -7982,6 +8289,17 @@ def main():
     while running:
         dt = CLOCK.tick(FPS) / 1000.0
         turkey_speech_timer = max(0.0, turkey_speech_timer - dt)
+        for balloon_index in tuple(birthday_balloon_pop_animations):
+            time_left = birthday_balloon_pop_animations[balloon_index] - dt
+            if time_left <= 0:
+                del birthday_balloon_pop_animations[balloon_index]
+            else:
+                birthday_balloon_pop_animations[balloon_index] = time_left
+        seasonal_click_animations = [
+            (theme, center, color, time_left - dt)
+            for theme, center, color, time_left in seasonal_click_animations
+            if time_left > dt
+        ]
         if in_menu and show_backstory:
             backstory_time += dt
             if backstory_time >= BACKSTORY_DURATION:
@@ -8278,7 +8596,50 @@ def main():
                             tower_directory_process = open_tower_directory_window(game.sandbox)
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if in_menu:
+                    balloon_index = home_birthday_balloon_index_at(event.pos, seasonal_date)
+                    seasonal_target = home_seasonal_decoration_at(event.pos, seasonal_date)
                     if (
+                        not show_backstory
+                        and not show_seasonal_menu
+                        and not show_minigames_menu
+                        and not show_costume_window
+                        and seasonal_target is not None
+                    ):
+                        theme, center, color = seasonal_target
+                        seasonal_click_animations.append(
+                            (
+                                theme,
+                                center,
+                                color,
+                                HOME_SEASONAL_CLICK_ANIMATION_DURATION,
+                            )
+                        )
+                    elif (
+                        not show_backstory
+                        and not show_seasonal_menu
+                        and not show_minigames_menu
+                        and not show_costume_window
+                        and balloon_index is not None
+                        and balloon_index in birthday_balloons_visible
+                    ):
+                        birthday_balloons_visible.remove(balloon_index)
+                        birthday_balloon_pop_animations[balloon_index] = (
+                            HOME_BIRTHDAY_BALLOON_POP_DURATION
+                        )
+                    elif (
+                        not show_backstory
+                        and not show_seasonal_menu
+                        and not show_minigames_menu
+                        and not show_costume_window
+                        and home_christmas_light_clicked(event.pos, seasonal_date)
+                    ):
+                        light_index = home_christmas_light_index_at(event.pos, seasonal_date)
+                        if light_index is not None:
+                            if light_index in christmas_lights_on:
+                                christmas_lights_on.remove(light_index)
+                            else:
+                                christmas_lights_on.add(light_index)
+                    elif (
                         not show_backstory
                         and not show_seasonal_menu
                         and not show_minigames_menu
@@ -8805,6 +9166,10 @@ def main():
                     phone_mode=phone_mode,
                     seasonal_date=seasonal_date,
                     turkey_speech_visible=turkey_speech_timer > 0,
+                    christmas_lights_on=christmas_lights_on,
+                    birthday_balloons_visible=birthday_balloons_visible,
+                    birthday_balloon_pop_animations=birthday_balloon_pop_animations,
+                    seasonal_click_animations=seasonal_click_animations,
                 )
         else:
             if not seasonal_date_panel_open:
